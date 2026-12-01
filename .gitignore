@@ -24,7 +24,6 @@ dist-ssr
 *.sw?
 
 # Firebase
-.firebaserc
 .firebase/
 *-debug.log
 dist-demo

@@ -56,19 +56,14 @@ Everything here fits in Firebase's free Spark plan.
    *Start in production mode* → pick a location (e.g. `nam5`; it can't be
    changed later).
 4. **Register a web app:** Project settings (gear) → General → Your apps → Web
-   (`</>`). Check *Also set up Firebase Hosting*. Copy the `firebaseConfig`
-   values into `.env.local` (copy from [`.env.example`](.env.example)):
+   (`</>`). Check *Also set up Firebase Hosting*. This repo's config for the
+   `grocery-list-d23bc` project is already in [`.env.production`](.env.production)
+   and [`.firebaserc`](.firebaserc). For a different project, replace those values
+   (or override them in `.env.local`). These values identify the project and are
+   safe to publish. Access is controlled by the security rules below.
+5. **Log the CLI in** (once per computer):
 
    ```sh
-   cp .env.example .env.local   # then fill in the values
-   ```
-
-   These values identify your project and are safe to publish. Access is
-   controlled by the security rules below, not by keeping them secret.
-5. **Point the CLI at your project:**
-
-   ```sh
-   cp .firebaserc.example .firebaserc   # put your project id in it
    npx firebase-tools login
    ```
 
@@ -79,7 +74,7 @@ Everything here fits in Firebase's free Spark plan.
    npm run deploy        # builds, then deploys Hosting + Firestore rules
    ```
 
-   The app is then live at `https://<project-id>.web.app`. Open it on each
+   The app is then live at <https://grocery-list-d23bc.web.app>. Open it on each
    phone and use *Add to Home Screen* (Safari share menu on iPhone, ⋮ menu in
    Chrome on Android).
 
