@@ -3,7 +3,7 @@ import { defineSecret, defineString } from 'firebase-functions/params'
 import { setGlobalOptions } from 'firebase-functions'
 import { initializeApp } from 'firebase-admin/app'
 import { getFirestore } from 'firebase-admin/firestore'
-import { findStores, KrogerError, lookupAisle, resetTokenCache, token } from './kroger.js'
+import { BASE_HEADERS, findStores, KrogerError, lookupAisle, resetTokenCache, token, tokenExpiry } from './kroger.js'
 import { firstName, headingOutMessage, notifyMembers } from './push.js'
 
 initializeApp()
@@ -64,7 +64,7 @@ export const krogerStores = onCall({ secrets: [KROGER_CLIENT_SECRET] }, async (r
   await requireInvited(req.auth)
   const zip = String(req.data?.zip ?? '').trim()
   if (!/^\d{5}$/.test(zip)) throw new HttpsError('invalid-argument', 'Enter a 5-digit ZIP code.')
-  return { stores: await fromKroger('store search', (auth) => findStores(auth, zip)) }
+  return { stores: await fromKroger('store search', (auth) => findStores(auth, zip, fetch, BASE_HEADERS)) }
 })
 
 /** Which aisle an item is in at one Kroger store, plus its shelf price. */
@@ -73,7 +73,18 @@ export const krogerAisle = onCall({ secrets: [KROGER_CLIENT_SECRET] }, async (re
   const locationId = String(req.data?.locationId ?? '')
   const term = String(req.data?.term ?? '').trim().slice(0, 100)
   if (!/^\w{1,20}$/.test(locationId) || !term) throw new HttpsError('invalid-argument', 'Missing store or item.')
-  return { result: await fromKroger('product search', (auth) => lookupAisle(auth, locationId, term)) }
+  return { result: await fromKroger('product search', (auth) => lookupAisle(auth, locationId, term, fetch, BASE_HEADERS)) }
+})
+
+/**
+ * A short-lived Kroger token so the app can search Kroger directly: Kroger's
+ * firewall refuses searches from Google Cloud but not from phones. The token
+ * only reads public product and store data (scope product.compact).
+ */
+export const krogerAccess = onCall({ secrets: [KROGER_CLIENT_SECRET] }, async (req) => {
+  await requireInvited(req.auth)
+  const value = await krogerToken()
+  return { token: value, expiresAt: tokenExpiry() }
 })
 
 /** "I'm heading to Costco": notify the list's other members. */
