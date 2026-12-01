@@ -35,7 +35,7 @@ export async function token(clientId: string, secret: string, fetcher = fetch): 
     },
     body: 'grant_type=client_credentials&scope=product.compact',
   })
-  if (!res.ok) throw new Error(`Kroger sign-in failed (${res.status})`)
+  if (!res.ok) throw await failure('Kroger sign-in failed', res)
   const body = (await res.json()) as { access_token: string; expires_in: number }
   cached = { value: body.access_token, expires: Date.now() + body.expires_in * 1000 }
   return cached.value
@@ -45,10 +45,23 @@ export function resetTokenCache() {
   cached = null
 }
 
+/** "(403: reason from Kroger)" so a failure says why. */
+async function failure(what: string, res: Response): Promise<Error> {
+  const text = await res.text().catch(() => '')
+  let reason = text.replace(/\s+/g, ' ').slice(0, 200)
+  try {
+    const j = JSON.parse(text) as { errors?: { reason?: string }; error_description?: string; message?: string }
+    reason = j.errors?.reason ?? j.error_description ?? j.message ?? ''
+  } catch {
+    /* not JSON */
+  }
+  return new Error(`${what} (${res.status}${reason ? `: ${reason}` : ''})`)
+}
+
 export async function findStores(auth: string, zip: string, fetcher = fetch): Promise<KrogerStore[]> {
   const url = `${API}/locations?filter.zipCode.near=${encodeURIComponent(zip)}&filter.radiusInMiles=15&filter.limit=10`
   const res = await fetcher(url, { headers: { Authorization: `Bearer ${auth}`, Accept: 'application/json' } })
-  if (!res.ok) throw new Error(`Kroger store search failed (${res.status})`)
+  if (!res.ok) throw await failure('Kroger store search failed', res)
   const body = (await res.json()) as { data?: RawLocation[] }
   return (body.data ?? []).map((l) => ({
     locationId: l.locationId,
@@ -67,7 +80,7 @@ export async function lookupAisle(
     `${API}/products?filter.term=${encodeURIComponent(term)}` +
     `&filter.locationId=${encodeURIComponent(locationId)}&filter.limit=10`
   const res = await fetcher(url, { headers: { Authorization: `Bearer ${auth}`, Accept: 'application/json' } })
-  if (!res.ok) throw new Error(`Kroger product search failed (${res.status})`)
+  if (!res.ok) throw await failure('Kroger product search failed', res)
   const body = (await res.json()) as { data?: RawProduct[] }
   return pickAisle(body.data ?? [])
 }
