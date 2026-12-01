@@ -1,0 +1,394 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { useItems, useLearned } from '../hooks/useFirestore'
+import { useWakeLock } from '../hooks/useWakeLock'
+import { addItem, clearChecked, deleteItem, recordPurchase, setChecked, setWalkOrder, updateItem } from '../lib/db'
+import { groupItems, type GroupMode } from '../lib/group'
+import { estimateTotal, formatPrice } from '../lib/price'
+import { buildIndex } from '../lib/suggest'
+import { itemKey, storeKey } from '../lib/text'
+import type { GroceryList, Item } from '../types'
+import { AddItemBar, type NewItem } from './AddItemBar'
+import { AislePrompt } from './AislePrompt'
+import { BulkAddSheet } from './BulkAddSheet'
+import { WalkOrderSheet } from './WalkOrderSheet'
+import { HistorySheet } from './HistorySheet'
+import { rhythm } from '../lib/history'
+import type { Matched } from '../lib/ingredients'
+import { ConfirmButton } from './ConfirmButton'
+import { EditItemSheet } from './EditItemSheet'
+import { ItemRow } from './ItemRow'
+import { StorePicker } from './StorePicker'
+import { Usuals } from './Usuals'
+
+function read(key: string): string | null {
+  try {
+    return localStorage.getItem(key)
+  } catch {
+    return null
+  }
+}
+function write(key: string, value: string) {
+  try {
+    localStorage.setItem(key, value)
+  } catch {
+    /* private mode */
+  }
+}
+
+export function ListView({
+  list,
+  uid,
+  userName,
+  onManageStores,
+}: {
+  list: GroceryList
+  uid: string
+  userName: string
+  onManageStores: () => void
+}) {
+  const items = useItems(list.id)
+  const learned = useLearned(list.id)
+  const [mode, setMode] = useState<GroupMode>(() => (read('groupMode') === 'category' ? 'category' : 'aisle'))
+  // Which store this phone is shopping at. Per device, so two people can shop at different stores.
+  const [store, setStore] = useState(() => read(`store:${list.id}`) ?? '')
+  const [editing, setEditing] = useState<string | null>(null)
+  const [showCart, setShowCart] = useState(false)
+  const [showOther, setShowOther] = useState(false)
+  const [toast, setToast] = useState<{ text: string; action?: { label: string; run: () => void } } | null>(null)
+  // Deletes wait a few seconds so they can be undone.
+  const [pendingDelete, setPendingDelete] = useState<Set<string>>(new Set())
+  // Item just checked off whose aisle at this store we don't know yet.
+  const [askAisle, setAskAisle] = useState<string | null>(null)
+  const [bulkText, setBulkText] = useState<string | null>(null)
+  const [arranging, setArranging] = useState(false)
+  const [showHistory, setShowHistory] = useState(false)
+
+  // If the store was removed from the list, fall back to "Any store".
+  const current = list.stores.some((s) => storeKey(s) === storeKey(store)) ? store : ''
+  useEffect(() => write(`store:${list.id}`, current), [list.id, current])
+  // Picking a store means you're shopping: keep the screen on.
+  useWakeLock(Boolean(current))
+
+  const index = useMemo(() => buildIndex(learned, current), [learned, current])
+  const atStore = useMemo(() => {
+    const m = new Map<string, { aisle?: string; price?: number }>()
+    if (!current) return m
+    for (const l of learned) {
+      m.set(itemKey(l.name), { aisle: l.aisles?.[storeKey(current)], price: l.prices?.[storeKey(current)] })
+    }
+    return m
+  }, [learned, current])
+
+  // Aisle (and, if the item has none, price) shown depends on the store being shopped.
+  const withAisle = (i: Item): Item => {
+    const known = atStore.get(itemKey(i.name))
+    return {
+      ...i,
+      aisle: known?.aisle ?? '',
+      price: typeof i.price === 'number' ? i.price : (known?.price ?? null),
+    }
+  }
+  const here = (i: Item) => !current || !i.store || storeKey(i.store) === storeKey(current)
+
+  const live = items.filter((i) => !pendingDelete.has(i.id))
+  const open = live.filter((i) => !i.checked)
+  const visible = open.filter(here).map(withAisle)
+  const elsewhere = open.filter((i) => !here(i))
+  const done = live.filter((i) => i.checked)
+  const left = estimateTotal(visible)
+  const askItem = askAisle ? items.find((i) => i.id === askAisle) : undefined
+  // Aisles of things already in the cart, most recent first: likely answers.
+  const recentAisles = [
+    ...new Set(
+      done
+        .slice()
+        .reverse()
+        .map((i) => withAisle(i).aisle)
+        .filter(Boolean),
+    ),
+  ].slice(0, 4)
+
+  const toggle = (item: Item) => {
+    setChecked(list.id, item.id, !item.checked)
+    if (!item.checked) recordPurchase(list.id, item.name, current)
+    if (!item.checked && current && !withAisle(item).aisle) setAskAisle(item.id)
+    else if (askAisle === item.id) setAskAisle(null)
+  }
+  const cart = estimateTotal(done.map(withAisle))
+  const walkOrder = current ? list.walkOrder?.[storeKey(current)] : undefined
+  const groups = useMemo(
+    () => groupItems(visible, current ? mode : 'category', walkOrder),
+    [visible, mode, current, walkOrder],
+  )
+  const editingItem = items.find((i) => i.id === editing)
+
+  const flash = (text: string, action?: { label: string; run: () => void }) => {
+    setToast({ text, action })
+    window.setTimeout(() => setToast((t) => (t?.text === text ? null : t)), 4000)
+  }
+
+  const remove = (item: Item) => {
+    setPendingDelete((s) => new Set(s).add(item.id))
+    const timer = window.setTimeout(() => deleteItem(list.id, item.id), 4000)
+    flash(`Deleted ${item.name}`, {
+      label: 'Undo',
+      run: () => {
+        clearTimeout(timer)
+        setPendingDelete((s) => {
+          const next = new Set(s)
+          next.delete(item.id)
+          return next
+        })
+        setToast(null)
+      },
+    })
+  }
+
+  const onListKeys = useMemo(() => new Set(open.map((i) => itemKey(i.name))), [open])
+  const usuals = useMemo(() => {
+    const now = Date.now()
+    return learned
+      .map((l) => ({ ...l, due: rhythm(l.boughtAt, now)?.due ?? false }))
+      .filter((l) => (l.due || (l.useCount ?? 0) >= 2) && !onListKeys.has(itemKey(l.name)))
+      .filter((l) => !current || !l.store || storeKey(l.store) === storeKey(current))
+      // Things you're about due to buy again come first.
+      .sort((a, b) => Number(b.due) - Number(a.due) || (b.useCount ?? 0) - (a.useCount ?? 0))
+      .slice(0, 12)
+  }, [learned, onListKeys, current])
+
+  const addLearned = (u: (typeof learned)[number]) =>
+    onAdd({
+      name: u.name,
+      category: u.category,
+      store: u.store ?? '',
+      aisle: current ? (u.aisles?.[storeKey(current)] ?? '') : '',
+      price: current ? (u.prices?.[storeKey(current)] ?? null) : null,
+      quantity: '',
+    })
+
+  // Let people know when someone else adds something while they're looking.
+  const seen = useRef<Set<string> | null>(null)
+  useEffect(() => {
+    if (seen.current === null) {
+      if (items.length) seen.current = new Set(items.map((i) => i.id))
+      return
+    }
+    const fresh = items.filter((i) => !seen.current!.has(i.id))
+    fresh.forEach((i) => seen.current!.add(i.id))
+    const theirs = fresh.filter((i) => i.addedBy !== uid)
+    if (theirs.length) {
+      const who = theirs[0].addedByName || 'Someone'
+      flash(theirs.length === 1 ? `${who} just added ${theirs[0].name}` : `${who} just added ${theirs.length} items`)
+    }
+  }, [items, uid])
+
+
+  const addMany = (rows: Matched[]) => {
+    let added = 0
+    let back = 0
+    for (const r of rows) {
+      const existing = items.find((i) => itemKey(i.name) === itemKey(r.name))
+      if (existing && !existing.checked) continue
+      if (existing) {
+        setChecked(list.id, existing.id, false)
+        if (r.quantity) updateItem(list, current, existing, { quantity: r.quantity })
+        back++
+      } else {
+        addItem(list, { uid, name: userName }, current, { ...r })
+        added++
+      }
+    }
+    flash(`Added ${added} item${added === 1 ? '' : 's'}${back ? `, moved ${back} back from the cart` : ''}`)
+  }
+
+  const onAdd = (n: NewItem) => {
+    const existing = items.find((i) => itemKey(i.name) === itemKey(n.name))
+    if (existing && !existing.checked) {
+      if (n.quantity && n.quantity !== existing.quantity) updateItem(list, current, existing, { quantity: n.quantity })
+      flash(`${existing.name} is already on the list`)
+      return
+    }
+    if (existing) {
+      setChecked(list.id, existing.id, false)
+      if (n.quantity !== existing.quantity) updateItem(list, current, existing, { quantity: n.quantity })
+      flash(`Moved ${existing.name} back to the list`)
+      return
+    }
+    addItem(list, { uid, name: userName }, current, n)
+    const where = [n.aisle ? `aisle ${n.aisle}` : n.category, n.store && `${n.store} only`].filter(Boolean).join(', ')
+    flash(`Added ${n.name} to ${where}`, { label: 'Change', run: () => editByName(n.name) })
+  }
+
+  const changeMode = (m: GroupMode) => {
+    setMode(m)
+    write('groupMode', m)
+  }
+
+  const editByName = (name: string) => {
+    const it = items.find((i) => itemKey(i.name) === itemKey(name))
+    if (it) setEditing(it.id)
+    setToast(null)
+  }
+
+  const row = (item: Item, showAisle: boolean) => (
+    <ItemRow
+      key={item.id}
+      item={item}
+      showAisle={showAisle}
+      showStore={!current || storeKey(item.store) !== storeKey(current)}
+      addedBy={item.addedBy !== uid ? item.addedByName : undefined}
+      onToggle={() => toggle(item)}
+      onEdit={() => setEditing(item.id)}
+      onDelete={() => remove(item)}
+    />
+  )
+
+  return (
+    <>
+      <AddItemBar index={index} items={items} onAdd={onAdd} onBulk={(t) => setBulkText(t)} />
+      <StorePicker stores={list.stores} current={current} onPick={setStore} onAdd={onManageStores} />
+      <Usuals items={usuals} onAdd={addLearned} />
+
+      <div className="toolbar">
+        <span className="muted small">
+          {visible.length} to get{current ? ` at ${current}` : ''}
+          {left.priced > 0 && ` · about ${formatPrice(left.total)}`}
+        </span>
+        {current && (
+          <div className="toolbar-right">
+            <button
+              className="icon-btn small"
+              onClick={() => setArranging(true)}
+              aria-label={`Arrange sections for ${current}`}
+              title="Arrange sections"
+            >
+              ⇅
+            </button>
+            <div className="segmented" role="group" aria-label="Group by">
+              <button className={mode === 'aisle' ? 'on' : ''} onClick={() => changeMode('aisle')}>
+                Aisle
+              </button>
+              <button className={mode === 'category' ? 'on' : ''} onClick={() => changeMode('category')}>
+                Category
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {visible.length === 0 && (
+        <p className="empty muted">
+          {open.length ? `Nothing else to get at ${current}.` : done.length ? 'All done! 🎉' : 'Nothing on the list yet. Start typing above.'}
+        </p>
+      )}
+
+      {groups.map((g) => (
+        <section key={g.key} className="group">
+          <h2 className="group-title">{g.label}</h2>
+          <ul className="items">{g.items.map((item) => row(item, mode === 'category'))}</ul>
+        </section>
+      ))}
+
+      {elsewhere.length > 0 && (
+        <section className="group">
+          <button className="link" onClick={() => setShowOther((s) => !s)} aria-expanded={showOther}>
+            {showOther ? '▾' : '▸'} For other stores ({elsewhere.length})
+          </button>
+          {showOther && <ul className="items">{elsewhere.map((item) => row(item, false))}</ul>}
+        </section>
+      )}
+
+      {done.length > 0 && (
+        <section className="group cart">
+          <div className="cart-header">
+            <button className="link" onClick={() => setShowCart((s) => !s)} aria-expanded={showCart}>
+              {showCart ? '▾' : '▸'} In the cart ({done.length})
+              {cart.priced > 0 && ` · ${formatPrice(cart.total)}`}
+            </button>
+            <ConfirmButton
+              className="btn small"
+              confirmLabel={`Clear ${done.length}?`}
+              onConfirm={() => void clearChecked(list.id, items)}
+            >
+              Clear
+            </ConfirmButton>
+          </div>
+          {showCart && <ul className="items">{done.map((item) => row(withAisle(item), false))}</ul>}
+        </section>
+      )}
+
+      <p className="history-link">
+        <button className="link" onClick={() => setShowHistory(true)}>
+          Purchase history
+        </button>
+      </p>
+
+      {showHistory && (
+        <HistorySheet
+          learned={learned}
+          onAdd={(l) => {
+            addLearned(l)
+            setShowHistory(false)
+          }}
+          onClose={() => setShowHistory(false)}
+        />
+      )}
+
+      {arranging && current && (
+        <WalkOrderSheet
+          store={current}
+          order={walkOrder ?? []}
+          onSave={(order) => void setWalkOrder(list.id, current, order)}
+          onClose={() => setArranging(false)}
+        />
+      )}
+
+      {bulkText !== null && (
+        <BulkAddSheet
+          initialText={bulkText}
+          index={index}
+          onList={onListKeys}
+          onAdd={addMany}
+          onClose={() => setBulkText(null)}
+        />
+      )}
+
+      {askItem && current && (
+        <AislePrompt
+          key={askItem.id}
+          itemName={askItem.name}
+          store={current}
+          recent={recentAisles}
+          onSave={(aisle) => {
+            updateItem(list, current, askItem, { aisle })
+            setAskAisle(null)
+            flash(`Saved: ${askItem.name} is in ${/^[A-Z]?\d/i.test(aisle) ? `aisle ${aisle}` : aisle} at ${current}`)
+          }}
+          onSkip={() => setAskAisle(null)}
+        />
+      )}
+
+      {toast && (
+        <div className={`toast ${askItem && current ? "lifted" : ""}`} role="status">
+          <span>{toast.text}</span>
+          {toast.action && (
+            <button className="link" onClick={toast.action.run}>
+              {toast.action.label}
+            </button>
+          )}
+        </div>
+      )}
+
+      {editingItem && (
+        <EditItemSheet
+          item={withAisle(editingItem)}
+          stores={list.stores}
+          currentStore={current}
+          onSave={(changes) => updateItem(list, current, editingItem, changes)}
+          onDelete={() => remove(editingItem)}
+          onClose={() => setEditing(null)}
+        />
+      )}
+    </>
+  )
+}

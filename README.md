@@ -1,0 +1,176 @@
+# Grocery List
+
+A fast, phone-first grocery list you can share. Built as an installable web app
+(PWA) on Firebase, so changes show up on everyone's phone instantly and the list
+keeps working with bad signal in the store.
+
+- **Google sign-in.** No passwords.
+- **Several lists, each shareable.** Add someone's Google email in list settings
+  and the list appears for them as soon as they sign in.
+- **Autocomplete with category and aisle.** It starts from a built-in catalog of
+  about 430 common items in 21 store categories, then learns from what you add.
+  When you set an item's category or aisle, the list remembers it, so the next
+  time you (or anyone sharing the list) type it, the suggestion fills both in.
+- **Several stores per list.** Add your stores (Costco, Walmart, King Soopers)
+  in list settings and tap the one you're at. Each phone picks its own store,
+  aisles are remembered separately for each store, and an item can be marked
+  "only at Costco" so it's hidden when you're somewhere else.
+- **Built for the store.** Type `2 milk` to get a quantity. Tap a suggestion to
+  add it in one tap. Items are grouped by aisle (or by category), and tapping an
+  item moves it to "In the cart". Re-adding something that's in the cart moves it
+  back.
+- **Works offline.** Firestore's offline cache keeps the list on the phone and
+  syncs when you're back online.
+
+- **Optional prices.** Give an item a price and it's remembered per store. The
+  list shows an estimated total for what's left and what's in the cart.
+- **Quick to use.** Swipe right to check off, swipe left to delete (with undo).
+  "Usuals" re-add things you buy often in one tap. Check off something whose
+  aisle isn't known at your store and the app asks where it was (skippable).
+  The screen stays on while you're shopping (a store is picked).
+- **Paste a list or a recipe.** Paste several lines (or tap *Paste list*):
+  quantities, units and prep words are stripped ("2 cups chopped onions" →
+  2 cups Onions), each line is matched to an item you already use, and you
+  untick what you have before adding.
+- **Names that match.** "avocado", "Avocados" and "AVOCADO" are the same item,
+  and close misspellings ("avacado") are suggested.
+- **Walking order.** For stores without aisle numbers (Costco), tap ⇅ and put
+  the sections in the order you walk them.
+- **Purchase history.** Checking something off records it. *Purchase history*
+  shows when you last bought each item and how often, and Usuals puts things
+  you're about due to buy first (with a dot). Items show who added them,
+  and you get a heads-up when someone else adds something.
+
+Planned (needs a small server function): King Soopers aisle lookup (Kroger
+API), snapping a shelf tag to fill in an item and its price, and a "heading to
+the store" notification to the other person. Items already have a reserved `barcode` field.
+
+## Firebase setup (one time)
+
+Everything here fits in Firebase's free Spark plan.
+
+1. **Create a project** at <https://console.firebase.google.com> (Analytics can be off).
+2. **Enable Google sign-in:** Build → Authentication → Get started → Sign-in
+   method → Google → Enable → choose a support email → Save.
+3. **Create the database:** Build → Firestore Database → Create database →
+   *Start in production mode* → pick a location (e.g. `nam5`; it can't be
+   changed later).
+4. **Register a web app:** Project settings (gear) → General → Your apps → Web
+   (`</>`). Check *Also set up Firebase Hosting*. This repo's config for the
+   `grocery-list-d23bc` project is already in [`.env.production`](.env.production)
+   and [`.firebaserc`](.firebaserc). For a different project, replace those values
+   (or override them in `.env.local`). These values identify the project and are
+   safe to publish. Access is controlled by the security rules below.
+5. **Log the CLI in** (once per computer):
+
+   ```sh
+   npx firebase-tools login
+   ```
+
+6. **Deploy the app and security rules:**
+
+   ```sh
+   npm install
+   npm run deploy        # builds, then deploys Hosting + Firestore rules
+   ```
+
+   The app is then live at <https://grocery-list-d23bc.web.app>. Open it on each
+   phone and use *Add to Home Screen* (Safari share menu on iPhone, ⋮ menu in
+   Chrome on Android).
+
+If you host somewhere other than Firebase Hosting, add that domain under
+Authentication → Settings → Authorized domains.
+
+### Security rules
+
+[`firestore.rules`](firestore.rules) gives access only to signed-in Google
+accounts with a verified email that is in a list's `memberEmails`:
+
+- Only members can read a list, its items, or what it has learned.
+- Anyone can create a list, but only with themselves as the only member and owner.
+- Any member can rename the list, edit its stores, or share it with someone new.
+- Only the owner can remove other members or delete the list. Anyone can leave.
+- Nobody can change a list's owner.
+
+These are covered by emulator tests in [`rules-tests/`](rules-tests/rules.test.js)
+(`npm run test:rules`, needs Java).
+
+## Letting Claude (or a script) read your lists
+
+[`scripts/read-lists.mjs`](scripts/read-lists.mjs) prints every list and its
+items as Markdown (or `--json`). Options: `--list <name>`, `--since <ISO time>`
+to see only what was added or checked off since then.
+
+It uses a Google Cloud service account with read-only access:
+
+1. Open <https://console.cloud.google.com/iam-admin/serviceaccounts> for your
+   Firebase project → **Create service account** (e.g. `claude-reader`) → role
+   **Cloud Datastore Viewer** only. That role can read Firestore but not write.
+2. Open the account → Keys → Add key → JSON.
+3. Provide it as the `FIREBASE_SERVICE_ACCOUNT` environment variable (the whole
+   JSON) or point `GOOGLE_APPLICATION_CREDENTIALS` at the file, plus
+   `FIREBASE_PROJECT_ID`. Don't commit the key.
+
+```sh
+npm run read-lists -- --list groceries
+```
+
+## Try the UI without Firebase
+
+```sh
+npm run build:demo   # → dist-demo/index.html, one self-contained file
+```
+
+The demo build swaps the Firebase layer for an in-browser store with sample
+data (see `src/demo/` and `vite.demo.config.ts`). There's no sign-in or
+syncing, and changes are saved only in that browser.
+
+## Development
+
+```sh
+npm install
+npm run dev          # needs .env.local with real Firebase config
+```
+
+Or run fully locally against the Firebase emulators, with no Firebase project:
+
+```sh
+npm --prefix rules-tests install   # once; installs the Firebase CLI
+npm run emulators                  # in one terminal (needs Java)
+VITE_USE_EMULATORS=true npm run dev
+```
+
+In emulator mode, sign-in uses the Auth emulator's fake Google accounts.
+
+Checks:
+
+```sh
+npm test             # unit tests (autocomplete, parsing, grouping)
+npm run test:rules   # security rules against the Firestore emulator
+npm run lint
+npm run build
+```
+
+## Data model
+
+```
+lists/{listId}
+  name, stores[], walkOrder{ <store>: [category…] }, ownerId, memberEmails[], createdAt
+lists/{listId}/items/{itemId}
+  name, category, store ("" = any), aisle, quantity, note, price, checked, checkedAt,
+  addedBy, addedByName, createdAt, barcode (reserved)
+lists/{listId}/catalog/{itemKey}          ← what this list has learned
+  name, category, store, aisles{ <store>: aisle }, prices{ <store>: price },
+  boughtAt[], lastBoughtStore, useCount, lastUsed, barcode (reserved)
+```
+
+## Code map
+
+- `src/data/catalog.ts`: the built-in item catalog. `src/data/categories.ts`: categories in store-walk order.
+- `src/lib/suggest.ts`: autocomplete ranking and category guessing.
+- `src/lib/db.ts`: all Firestore reads and writes.
+- `src/components/`: UI (add bar, item rows, edit sheet, list menu and settings).
+
+## License
+
+MIT, including the built-in item catalog. See [LICENSE](LICENSE).

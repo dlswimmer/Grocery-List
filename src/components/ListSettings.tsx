@@ -1,0 +1,163 @@
+import { useState } from 'react'
+import { addMember, addStore, deleteList, removeMember, removeStore, updateList } from '../lib/db'
+import { normalizeEmail } from '../lib/text'
+import type { GroceryList } from '../types'
+import { ConfirmButton } from './ConfirmButton'
+import { Sheet } from './Sheet'
+
+export function ListSettings({
+  list,
+  uid,
+  email,
+  onClose,
+}: {
+  list: GroceryList
+  uid: string
+  email: string
+  onClose: () => void
+}) {
+  const [name, setName] = useState(list.name)
+  const [newStore, setNewStore] = useState('')
+  const [invite, setInvite] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  const isOwner = list.ownerId === uid
+  const me = normalizeEmail(email)
+
+  const run = async (fn: () => Promise<unknown>) => {
+    setError(null)
+    try {
+      await fn()
+    } catch (e) {
+      setError((e as Error).message)
+    }
+  }
+
+  const saveDetails = () => {
+    if (name.trim() && name.trim() !== list.name) {
+      void run(() => updateList(list.id, { name: name.trim() }))
+    }
+  }
+
+  const share = async () => {
+    const value = normalizeEmail(invite)
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(value)) {
+      setError('Enter the Google email address of the person to share with.')
+      return
+    }
+    setInvite('')
+    await run(() => addMember(list.id, value))
+  }
+
+  return (
+    <Sheet
+      title="List settings"
+      onClose={() => {
+        saveDetails()
+        onClose()
+      }}
+    >
+      <div className="form">
+        <label>
+          List name
+          <input value={name} onChange={(e) => setName(e.target.value)} onBlur={saveDetails} />
+        </label>
+
+        <h3>Stores</h3>
+        <ul className="members">
+          {list.stores.map((s) => (
+            <li key={s}>
+              <span>{s}</span>
+              <button
+                className="btn small"
+                onClick={() => run(() => removeStore(list.id, s))}
+              >
+                Remove
+              </button>
+            </li>
+          ))}
+        </ul>
+        <form
+          className="row"
+          onSubmit={(e) => {
+            e.preventDefault()
+            if (!newStore.trim()) return
+            void run(() => addStore(list, newStore))
+            setNewStore('')
+          }}
+        >
+          <input
+            id="new-store"
+            value={newStore}
+            onChange={(e) => setNewStore(e.target.value)}
+            placeholder="Costco, Walmart, King Soopers…"
+            aria-label="Add a store"
+          />
+          <button className="btn primary" type="submit" disabled={!newStore.trim()}>
+            Add
+          </button>
+        </form>
+        <p className="muted small">
+          Each phone picks the store it's shopping at. Aisles are remembered separately for each store.
+        </p>
+
+        <h3>Shared with</h3>
+        <ul className="members">
+          {list.memberEmails.map((m) => (
+            <li key={m}>
+              <span>
+                {m}
+                {m === me && <span className="muted"> (you)</span>}
+              </span>
+              {isOwner && m !== me && (
+                <button className="btn small" onClick={() => run(() => removeMember(list.id, m))}>
+                  Remove
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+        <form
+          className="row"
+          onSubmit={(e) => {
+            e.preventDefault()
+            void share()
+          }}
+        >
+          <input
+            type="email"
+            value={invite}
+            onChange={(e) => setInvite(e.target.value)}
+            placeholder="Their Google email"
+            aria-label="Email to share with"
+            autoCapitalize="off"
+          />
+          <button className="btn primary" type="submit">
+            Share
+          </button>
+        </form>
+        <p className="muted small">
+          They'll see this list as soon as they sign in with that Google account.
+        </p>
+        {error && <p className="error">{error}</p>}
+
+        <div className="actions">
+          {isOwner ? (
+            <ConfirmButton
+              confirmLabel="Tap again to delete for everyone"
+              onConfirm={() => void run(() => deleteList(list.id)).then(onClose)}
+            >
+              Delete list
+            </ConfirmButton>
+          ) : (
+            <ConfirmButton
+              confirmLabel="Tap again to leave"
+              onConfirm={() => void run(() => removeMember(list.id, me)).then(onClose)}
+            >
+              Leave list
+            </ConfirmButton>
+          )}
+        </div>
+      </div>
+    </Sheet>
+  )
+}

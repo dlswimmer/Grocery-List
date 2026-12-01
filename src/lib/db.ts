@@ -1,0 +1,168 @@
+import {
+  addDoc,
+  arrayRemove,
+  arrayUnion,
+  collection,
+  deleteDoc,
+  doc,
+  FieldPath,
+  increment,
+  serverTimestamp,
+  setDoc,
+  updateDoc,
+  writeBatch,
+} from 'firebase/firestore'
+import { db } from '../firebase'
+import type { GroceryList, Item } from '../types'
+import { itemKey, normalizeEmail, storeKey } from './text'
+
+export const listsCol = () => collection(db, 'lists')
+export const itemsCol = (listId: string) => collection(db, 'lists', listId, 'items')
+export const catalogCol = (listId: string) => collection(db, 'lists', listId, 'catalog')
+
+export async function createList(name: string, stores: string[], uid: string, email: string) {
+  const ref = await addDoc(listsCol(), {
+    name: name.trim() || 'Groceries',
+    stores: cleanStores(stores),
+    ownerId: uid,
+    memberEmails: [normalizeEmail(email)],
+    createdAt: serverTimestamp(),
+  })
+  return ref.id
+}
+
+export function cleanStores(stores: string[]): string[] {
+  const seen = new Set<string>()
+  return stores
+    .map((s) => s.trim())
+    .filter((s) => s && !seen.has(storeKey(s)) && seen.add(storeKey(s)))
+    .slice(0, 20)
+}
+
+export function updateList(listId: string, data: Partial<Pick<GroceryList, 'name' | 'stores'>>) {
+  return updateDoc(doc(db, 'lists', listId), data.stores ? { ...data, stores: cleanStores(data.stores) } : data)
+}
+
+/** Atomic, so two quick adds (or two phones) don't overwrite each other. */
+export function addStore(list: GroceryList, store: string) {
+  const name = store.trim()
+  if (!name || list.stores.some((s) => storeKey(s) === storeKey(name))) return Promise.resolve()
+  return updateDoc(doc(db, 'lists', list.id), { stores: arrayUnion(name) })
+}
+
+export function removeStore(listId: string, store: string) {
+  return updateDoc(doc(db, 'lists', listId), { stores: arrayRemove(store) })
+}
+
+export function setWalkOrder(listId: string, store: string, order: string[]) {
+  return updateDoc(doc(db, 'lists', listId), new FieldPath('walkOrder', storeKey(store)), order)
+}
+
+export function addMember(listId: string, email: string) {
+  return updateDoc(doc(db, 'lists', listId), { memberEmails: arrayUnion(normalizeEmail(email)) })
+}
+
+export function removeMember(listId: string, email: string) {
+  return updateDoc(doc(db, 'lists', listId), { memberEmails: arrayRemove(normalizeEmail(email)) })
+}
+
+export function deleteList(listId: string) {
+  // Items in the subcollection are left behind but are unreadable once the
+  // list document is gone (rules check the parent list).
+  return deleteDoc(doc(db, 'lists', listId))
+}
+
+export interface ItemFacts {
+  name: string
+  category: string
+  /** Aisle at `atStore`. */
+  aisle: string
+  /** Only-at store for the item ("" = any). */
+  store: string
+  /** Price at `atStore`, if known. */
+  price?: number | null
+}
+
+/**
+ * Remember an item's category, usual store, and aisle at the store being
+ * shopped, so autocomplete fills them in next time.
+ */
+function learn(listId: string, atStore: string, item: ItemFacts, countUse: boolean) {
+  const key = itemKey(item.name)
+  if (!key) return Promise.resolve()
+  return setDoc(
+    doc(catalogCol(listId), key),
+    {
+      key,
+      name: item.name.trim(),
+      category: item.category,
+      store: item.store.trim(),
+      ...(item.aisle.trim() ? { aisles: { [storeKey(atStore)]: item.aisle.trim() } } : {}),
+      ...(atStore && typeof item.price === 'number' ? { prices: { [storeKey(atStore)]: item.price } } : {}),
+      ...(countUse ? { useCount: increment(1), lastUsed: serverTimestamp() } : {}),
+    },
+    { merge: true },
+  )
+}
+
+export function addItem(
+  list: GroceryList,
+  user: { uid: string; name: string },
+  atStore: string,
+  item: ItemFacts & { quantity: string },
+) {
+  const data: Omit<Item, 'id'> = {
+    name: item.name.trim(),
+    category: item.category,
+    store: item.store.trim(),
+    aisle: item.aisle.trim(),
+    quantity: item.quantity.trim(),
+    note: '',
+    checked: false,
+    addedBy: user.uid,
+    addedByName: user.name,
+    price: item.price ?? null,
+    barcode: null,
+  }
+  // Don't await: with the offline cache these resolve only once the server
+  // acknowledges, but the UI updates immediately from the local write.
+  void addDoc(itemsCol(list.id), { ...data, createdAt: serverTimestamp(), checkedAt: null })
+  void learn(list.id, atStore, item, true)
+}
+
+export function updateItem(list: GroceryList, atStore: string, item: Item, changes: Partial<Omit<Item, 'id'>>) {
+  void updateDoc(doc(itemsCol(list.id), item.id), changes)
+  if (['category', 'aisle', 'name', 'store', 'price'].some((k) => k in changes)) {
+    const next = { ...item, ...changes }
+    // Aisles and prices only mean something at a specific store.
+    void learn(list.id, atStore, { ...next, aisle: atStore ? next.aisle : '', price: atStore ? next.price : null }, false)
+  }
+}
+
+/** Remember that this was bought, for history and "due again" reminders. */
+export function recordPurchase(listId: string, name: string, store: string) {
+  const key = itemKey(name)
+  if (!key) return
+  void setDoc(
+    doc(catalogCol(listId), key),
+    { boughtAt: arrayUnion(Date.now()), lastBoughtStore: store },
+    { merge: true },
+  )
+}
+
+export function setChecked(listId: string, itemId: string, checked: boolean) {
+  void updateDoc(doc(itemsCol(listId), itemId), {
+    checked,
+    checkedAt: checked ? serverTimestamp() : null,
+  })
+}
+
+export function deleteItem(listId: string, itemId: string) {
+  void deleteDoc(doc(itemsCol(listId), itemId))
+}
+
+export async function clearChecked(listId: string, items: Item[]) {
+  const batch = writeBatch(db)
+  for (const i of items.filter((i) => i.checked)) batch.delete(doc(itemsCol(listId), i.id))
+  await batch.commit()
+}

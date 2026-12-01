@@ -1,0 +1,65 @@
+import type { Timestamp } from 'firebase/firestore'
+
+/** lists/{listId} */
+export interface GroceryList {
+  id: string
+  name: string
+  /**
+   * Stores you shop at for this list (e.g. Costco, Walmart). Each phone picks
+   * which one it's shopping at; aisles are remembered per store.
+   */
+  stores: string[]
+  /** Section (category) order per store, keyed like aisles. Missing = default order. */
+  walkOrder?: Record<string, string[]>
+  ownerId: string
+  /** Lowercased Google emails of everyone who can see and edit this list. */
+  memberEmails: string[]
+  createdAt?: Timestamp
+}
+
+/** lists/{listId}/items/{itemId} */
+export interface Item {
+  id: string
+  name: string
+  category: string
+  /** Only buy at this store ("" = any store). */
+  store: string
+  /** Last aisle entered for this item (the per-store aisles live in the catalog). */
+  aisle: string
+  quantity: string
+  note: string
+  checked: boolean
+  addedBy: string
+  /** First name of whoever added it, shown to the other members. */
+  addedByName?: string
+  createdAt?: Timestamp
+  checkedAt?: Timestamp | null
+  /** Price per item, in dollars (optional). */
+  price?: number | null
+  // Reserved for later; not used by the UI yet.
+  barcode?: string | null
+}
+
+/**
+ * lists/{listId}/catalog/{key}: what this list has learned about an item,
+ * shared by all members. Feeds autocomplete.
+ */
+export interface LearnedItem {
+  key: string
+  name: string
+  category: string
+  /** Aisle per store, keyed by lowercased store name ("_any" = list has no store). */
+  aisles: Record<string, string>
+  /** Store this item is usually bought at ("" = any). */
+  store?: string
+  /** When it was checked off (ms since epoch), for purchase history. */
+  boughtAt?: number[]
+  /** Store it was last checked off at. */
+  lastBoughtStore?: string
+  /** Last price paid per store, keyed like `aisles`. */
+  prices?: Record<string, number>
+  useCount: number
+  lastUsed?: Timestamp
+  price?: number | null
+  barcode?: string | null
+}

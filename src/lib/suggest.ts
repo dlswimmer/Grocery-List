@@ -1,0 +1,95 @@
+import { BUILT_IN_CATALOG } from '../data/catalog'
+import { DEFAULT_CATEGORY } from '../data/categories'
+import type { LearnedItem } from '../types'
+import { itemKey, storeKey } from './text'
+
+export interface Suggestion {
+  name: string
+  category: string
+  /** Aisle at the store being shopped, if known. */
+  aisle: string
+  /** Store the item is usually bought at ("" = any). */
+  store: string
+  /** Last price paid at the store being shopped, if known. */
+  price: number | null
+  learned: boolean
+}
+
+/** Combine the built-in catalog with what this list has learned. Learned entries win. */
+export function buildIndex(learned: LearnedItem[], store: string): Suggestion[] {
+  const byKey = new Map<string, Suggestion & { score: number }>()
+  for (const item of BUILT_IN_CATALOG) {
+    byKey.set(itemKey(item.name), { ...item, aisle: '', store: '', price: null, learned: false, score: 0 })
+  }
+  for (const l of learned) {
+    byKey.set(itemKey(l.name), {
+      name: l.name,
+      category: l.category || DEFAULT_CATEGORY,
+      aisle: store ? (l.aisles?.[storeKey(store)] ?? '') : '',
+      store: l.store ?? '',
+      price: store ? (l.prices?.[storeKey(store)] ?? null) : null,
+      learned: true,
+      score: l.useCount ?? 1,
+    })
+  }
+  return [...byKey.values()]
+    .sort((a, b) => b.score - a.score || a.name.localeCompare(b.name))
+    .map(({ score: _score, ...s }) => s)
+}
+
+/**
+ * Rank suggestions for what's been typed: whole-name prefix first, then a word
+ * prefix ("milk" → "Almond milk"), then anywhere, then likely typos
+ * ("avacado" → "Avocados"). Within each tier the
+ * index order (most-used learned items first) is kept.
+ */
+export function suggest(index: Suggestion[], query: string, limit = 6): Suggestion[] {
+  const q = itemKey(query)
+  if (!q) return []
+  const tiers: Suggestion[][] = [[], [], [], []]
+  for (const s of index) {
+    const k = itemKey(s.name)
+    if (k === q) tiers[0].unshift(s)
+    else if (k.startsWith(q)) tiers[0].push(s)
+    else if (k.split(' ').some((w) => w.startsWith(q))) tiers[1].push(s)
+    else if (q.length >= 3 && k.includes(q)) tiers[2].push(s)
+    else if (q.length >= 4 && isTypo(q, k)) tiers[3].push(s)
+  }
+  return tiers.flat().slice(0, limit)
+}
+
+/** Best guess at a category for a name nobody has entered before. */
+export function guessCategory(index: Suggestion[], name: string): string {
+  const exact = index.find((s) => itemKey(s.name) === itemKey(name))
+  if (exact) return exact.category
+  // Match on the last word ("organic baby spinach" → "Spinach").
+  const words = itemKey(name).split(' ')
+  for (let i = words.length - 1; i >= 0; i--) {
+    const w = words[i].replace(/s$/, '')
+    const hit = index.find((s) => {
+      const k = itemKey(s.name)
+      return k === w || k === `${w}s` || k.endsWith(` ${w}`) || k.endsWith(` ${w}s`)
+    })
+    if (hit) return hit.category
+  }
+  return DEFAULT_CATEGORY
+}
+
+/** Close enough to be a typo of the whole name or one of its words. */
+function isTypo(q: string, key: string): boolean {
+  const max = q.length >= 7 ? 2 : 1
+  return [key, ...key.split(' ')].some((w) => Math.abs(w.length - q.length) <= max && distance(q, w) <= max)
+}
+
+/** Levenshtein edit distance. */
+export function distance(a: string, b: string): number {
+  let prev = Array.from({ length: b.length + 1 }, (_, i) => i)
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i]
+    for (let j = 1; j <= b.length; j++) {
+      cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1))
+    }
+    prev = cur
+  }
+  return prev[b.length]
+}
