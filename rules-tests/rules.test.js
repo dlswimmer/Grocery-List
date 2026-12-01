@@ -23,6 +23,7 @@ let env
 const OWNER = { uid: 'david', email: 'david@example.com' }
 const WIFE = { uid: 'wife', email: 'wife@example.com' }
 const STRANGER = { uid: 'x', email: 'stranger@example.com' }
+const FRIEND = { uid: 'friend', email: 'friend@example.com' } // invited, but not on the list
 
 const as = (u, verified = true) =>
   env.authenticatedContext(u.uid, { email: u.email, email_verified: verified }).firestore()
@@ -45,6 +46,7 @@ beforeEach(async () => {
     })
     await setDoc(doc(db, 'lists/home/items/milk'), { name: 'Milk', checked: false })
     await setDoc(doc(db, 'lists/home/catalog/milk'), { name: 'Milk', category: 'Dairy & Eggs' })
+    for (const u of [OWNER, WIFE, FRIEND]) await setDoc(doc(db, `allowedUsers/${u.email}`), { invitedBy: 'admin' })
   })
 })
 
@@ -61,16 +63,21 @@ describe('lists', () => {
   it('unverified emails are rejected', async () => {
     await assertFails(getDoc(doc(as(WIFE, false), 'lists/home')))
   })
-  it('anyone signed in can create a list that only includes themselves', async () => {
-    const db = as(STRANGER)
+  it('invited people can create a list that only includes themselves', async () => {
+    const db = as(FRIEND)
     await assertSucceeds(setDoc(doc(db, 'lists/new'), {
-      name: 'Mine', stores: [], ownerId: STRANGER.uid, memberEmails: [STRANGER.email],
+      name: 'Mine', stores: [], ownerId: FRIEND.uid, memberEmails: [FRIEND.email],
     }))
     await assertFails(setDoc(doc(db, 'lists/sneaky'), {
-      name: 'Mine', stores: [], ownerId: STRANGER.uid, memberEmails: [STRANGER.email, WIFE.email],
+      name: 'Mine', stores: [], ownerId: FRIEND.uid, memberEmails: [FRIEND.email, WIFE.email],
     }))
     await assertFails(setDoc(doc(db, 'lists/fake-owner'), {
-      name: 'Mine', stores: [], ownerId: OWNER.uid, memberEmails: [STRANGER.email],
+      name: 'Mine', stores: [], ownerId: OWNER.uid, memberEmails: [FRIEND.email],
+    }))
+  })
+  it("people who weren't invited can't create lists", async () => {
+    await assertFails(setDoc(doc(as(STRANGER), 'lists/new'), {
+      name: 'Mine', stores: [], ownerId: STRANGER.uid, memberEmails: [STRANGER.email],
     }))
   })
   it('members can rename and share', async () => {
@@ -137,10 +144,35 @@ describe('push tokens', () => {
     await assertSucceeds(deleteDoc(doc(as(WIFE), 'pushTokens/t1')))
   })
   it("you can't save a token as someone else or take over theirs", async () => {
-    await assertFails(setDoc(doc(as(STRANGER), 'pushTokens/t2'), { ...mine(STRANGER), email: WIFE.email }))
-    await assertFails(setDoc(doc(as(STRANGER), 'pushTokens/t2'), { ...mine(STRANGER), uid: WIFE.uid }))
+    await assertSucceeds(setDoc(doc(as(FRIEND), 'pushTokens/t2'), mine(FRIEND)))
+    await assertFails(setDoc(doc(as(FRIEND), 'pushTokens/t2'), { ...mine(FRIEND), email: WIFE.email }))
+    await assertFails(setDoc(doc(as(FRIEND), 'pushTokens/t4'), { ...mine(FRIEND), uid: WIFE.uid }))
     await assertSucceeds(setDoc(doc(as(WIFE), 'pushTokens/t3'), mine(WIFE)))
-    await assertFails(setDoc(doc(as(STRANGER), 'pushTokens/t3'), mine(STRANGER)))
-    await assertFails(deleteDoc(doc(as(STRANGER), 'pushTokens/t3')))
+    await assertFails(setDoc(doc(as(FRIEND), 'pushTokens/t3'), mine(FRIEND)))
+    await assertFails(deleteDoc(doc(as(FRIEND), 'pushTokens/t3')))
+    await assertFails(setDoc(doc(as(STRANGER), 'pushTokens/t5'), mine(STRANGER)))
+  })
+})
+
+describe('invites', () => {
+  const invite = (by) => ({ invitedBy: by.email, invitedAt: 1 })
+  it('you can check your own invite, not anyone else\'s or the list of them', async () => {
+    await assertSucceeds(getDoc(doc(as(WIFE), `allowedUsers/${WIFE.email}`)))
+    await assertSucceeds(getDoc(doc(as(STRANGER), `allowedUsers/${STRANGER.email}`)))
+    await assertFails(getDoc(doc(as(WIFE), `allowedUsers/${OWNER.email}`)))
+    await assertFails(getDocs(collection(as(OWNER), 'allowedUsers')))
+  })
+  it('invited people can invite others, signed as themselves', async () => {
+    await assertSucceeds(setDoc(doc(as(WIFE), 'allowedUsers/kid@example.com'), invite(WIFE)))
+    await assertFails(setDoc(doc(as(WIFE), 'allowedUsers/other@example.com'), invite(OWNER)))
+    await assertFails(setDoc(doc(as(WIFE), 'allowedUsers/Caps@example.com'), invite(WIFE)))
+  })
+  it("people who weren't invited can't invite themselves or anyone", async () => {
+    await assertFails(setDoc(doc(as(STRANGER), `allowedUsers/${STRANGER.email}`), invite(STRANGER)))
+    await assertFails(setDoc(doc(as(STRANGER), 'allowedUsers/pal@example.com'), invite(STRANGER)))
+  })
+  it('invites cannot be changed or removed from the app', async () => {
+    await assertFails(setDoc(doc(as(WIFE), `allowedUsers/${FRIEND.email}`), invite(WIFE)))
+    await assertFails(deleteDoc(doc(as(OWNER), `allowedUsers/${FRIEND.email}`)))
   })
 })

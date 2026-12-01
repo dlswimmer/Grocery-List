@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
 import type { User } from 'firebase/auth'
-import { firebaseConfigured, isDemo } from './lib/session'
+import { firebaseConfigured, isDemo, signOutUser } from './lib/session'
 import { useAuth } from './hooks/useAuth'
 import { useLists } from './hooks/useFirestore'
-import { createList } from './lib/db'
+import { createList, isInvited } from './lib/db'
 import { ListMenu } from './components/ListMenu'
 import { ListSettings } from './components/ListSettings'
 import { ListView } from './components/ListView'
@@ -51,7 +51,7 @@ function Lists({ user }: { user: User }) {
 
   if (error) return <main className="center-screen error">{error}</main>
   if (!lists) return <main className="center-screen muted">Loading your lists…</main>
-  if (!current) return <FirstList onCreate={create} />
+  if (!current) return <FirstList email={user.email ?? ''} onCreate={create} />
 
   return (
     <div className="app">
@@ -95,8 +95,29 @@ function Lists({ user }: { user: User }) {
   )
 }
 
-function FirstList({ onCreate }: { onCreate: (name: string) => void }) {
+function FirstList({ email, onCreate }: { email: string; onCreate: (name: string) => Promise<void> }) {
   const [name, setName] = useState('Groceries')
+  const [invited, setInvited] = useState<boolean | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  useEffect(() => {
+    void isInvited(email).then(setInvited)
+  }, [email])
+
+  if (invited === null) return <main className="center-screen muted">Loading…</main>
+  if (!invited) {
+    return (
+      <main className="center-screen">
+        <h1>Invite only</h1>
+        <p className="muted">
+          This grocery list is invite only. Ask someone who uses it to share a list with{' '}
+          <strong>{email}</strong>. It shows up here as soon as they do.
+        </p>
+        <button className="btn" onClick={() => void signOutUser()}>
+          Use a different Google account
+        </button>
+      </main>
+    )
+  }
   return (
     <main className="center-screen">
       <h1>Start your first list</h1>
@@ -107,7 +128,8 @@ function FirstList({ onCreate }: { onCreate: (name: string) => void }) {
         className="row"
         onSubmit={(e) => {
           e.preventDefault()
-          onCreate(name)
+          setError(null)
+          onCreate(name).catch((err: Error) => setError(err.message))
         }}
       >
         <input value={name} onChange={(e) => setName(e.target.value)} aria-label="List name" />
@@ -115,6 +137,7 @@ function FirstList({ onCreate }: { onCreate: (name: string) => void }) {
           Create
         </button>
       </form>
+      {error && <p className="error">{error}</p>}
     </main>
   )
 }

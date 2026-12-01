@@ -16,6 +16,12 @@ service cloud.firestore {
       return request.auth.token.email.lower();
     }
 
+    // Invite-only: you can start lists (and use the server features) once your
+    // email is in allowedUsers. Sharing a list with someone adds them.
+    function isAllowed() {
+      return signedIn() && exists(/databases/$(database)/documents/allowedUsers/$(myEmail()));
+    }
+
     function isMemberOf(list) {
       return signedIn() && myEmail() in list.memberEmails;
     }
@@ -35,17 +41,27 @@ service cloud.firestore {
 
     // A device's notification token. Only the server (Functions) reads these.
     match /pushTokens/{token} {
-      allow create, update: if signedIn()
+      allow create, update: if isAllowed()
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.email == myEmail()
         && (resource == null || resource.data.uid == request.auth.uid);
       allow delete: if signedIn() && resource.data.uid == request.auth.uid;
     }
 
+    // One doc per invited email (lowercase). You can check your own; anyone
+    // already invited can invite someone else. Removing people is done in the console.
+    match /allowedUsers/{email} {
+      allow get: if signedIn() && email == myEmail();
+      allow create: if isAllowed()
+        && email == email.lower()
+        && request.resource.data.keys().hasOnly(['invitedBy', 'invitedAt'])
+        && request.resource.data.invitedBy == myEmail();
+    }
+
     match /lists/{listId} {
       allow read: if isMemberOf(resource.data);
 
-      allow create: if signedIn()
+      allow create: if isAllowed()
         && validList(request.resource.data)
         && request.resource.data.ownerId == request.auth.uid
         && request.resource.data.memberEmails == [myEmail()];

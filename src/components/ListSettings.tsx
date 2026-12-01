@@ -48,7 +48,7 @@ export function ListSettings({
       return
     }
     setInvite('')
-    await run(() => addMember(list.id, value))
+    await run(() => addMember(list.id, value, email))
   }
 
   return (
