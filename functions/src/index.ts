@@ -3,7 +3,7 @@ import { defineSecret, defineString } from 'firebase-functions/params'
 import { setGlobalOptions } from 'firebase-functions'
 import { initializeApp } from 'firebase-admin/app'
 import { getFirestore } from 'firebase-admin/firestore'
-import { BASE_HEADERS, findStores, KrogerError, lookupAisle, resetTokenCache, token, tokenExpiry } from './kroger.js'
+import { BASE_HEADERS, findStores, KrogerError, lookupAisle, resetTokenCache, token } from './kroger.js'
 import { firstName, headingOutMessage, notifyMembers } from './push.js'
 
 initializeApp()
@@ -14,6 +14,16 @@ setGlobalOptions({ region: 'us-central1', maxInstances: 2 })
 const KROGER_CLIENT_SECRET = defineSecret('KROGER_CLIENT_SECRET')
 // Not secret; asked for on first deploy (or set in functions/.env).
 const KROGER_CLIENT_ID = defineString('KROGER_CLIENT_ID')
+// Kroger's firewall refuses searches from Google Cloud, so they go through a
+// small Cloudflare Worker (relay/kroger-relay.js). Sign-in still goes direct.
+const KROGER_RELAY_URL = defineString('KROGER_RELAY_URL')
+const KROGER_RELAY_KEY = defineSecret('KROGER_RELAY_KEY')
+
+/** fetch, but sent through the relay. */
+const viaRelay: typeof fetch = (input, init) => {
+  const url = String(input).replace('https://api.kroger.com', KROGER_RELAY_URL.value().replace(/\/$/, ''))
+  return fetch(url, { ...init, headers: { ...(init?.headers as Record<string, string>), 'X-Relay-Key': KROGER_RELAY_KEY.value() } })
+}
 
 function requireUser(auth: { token: { email?: string; email_verified?: boolean } } | undefined) {
   if (!auth?.token.email || auth.token.email_verified !== true) {
@@ -55,36 +65,28 @@ async function fromKroger<T>(what: string, run: (auth: string) => Promise<T>): P
   } catch (e) {
     if (e instanceof HttpsError) throw e
     console.error(`Kroger ${what} failed`, e)
-    throw new HttpsError('unavailable', `Kroger ${what} didn't work: ${(e as Error).message}`)
+    const message = /access denied/i.test((e as Error).message)
+      ? 'Kroger refused the search (Access Denied).'
+      : (e as Error).message
+    throw new HttpsError('unavailable', `Kroger ${what} didn't work: ${message}`)
   }
 }
 
 /** King Soopers / Kroger stores near a ZIP code. */
-export const krogerStores = onCall({ secrets: [KROGER_CLIENT_SECRET] }, async (req) => {
+export const krogerStores = onCall({ secrets: [KROGER_CLIENT_SECRET, KROGER_RELAY_KEY] }, async (req) => {
   await requireInvited(req.auth)
   const zip = String(req.data?.zip ?? '').trim()
   if (!/^\d{5}$/.test(zip)) throw new HttpsError('invalid-argument', 'Enter a 5-digit ZIP code.')
-  return { stores: await fromKroger('store search', (auth) => findStores(auth, zip, fetch, BASE_HEADERS)) }
+  return { stores: await fromKroger('store search', (auth) => findStores(auth, zip, viaRelay, BASE_HEADERS)) }
 })
 
 /** Which aisle an item is in at one Kroger store, plus its shelf price. */
-export const krogerAisle = onCall({ secrets: [KROGER_CLIENT_SECRET] }, async (req) => {
+export const krogerAisle = onCall({ secrets: [KROGER_CLIENT_SECRET, KROGER_RELAY_KEY] }, async (req) => {
   await requireInvited(req.auth)
   const locationId = String(req.data?.locationId ?? '')
   const term = String(req.data?.term ?? '').trim().slice(0, 100)
   if (!/^\w{1,20}$/.test(locationId) || !term) throw new HttpsError('invalid-argument', 'Missing store or item.')
-  return { result: await fromKroger('product search', (auth) => lookupAisle(auth, locationId, term, fetch, BASE_HEADERS)) }
-})
-
-/**
- * A short-lived Kroger token so the app can search Kroger directly: Kroger's
- * firewall refuses searches from Google Cloud but not from phones. The token
- * only reads public product and store data (scope product.compact).
- */
-export const krogerAccess = onCall({ secrets: [KROGER_CLIENT_SECRET] }, async (req) => {
-  await requireInvited(req.auth)
-  const value = await krogerToken()
-  return { token: value, expiresAt: tokenExpiry() }
+  return { result: await fromKroger('product search', (auth) => lookupAisle(auth, locationId, term, viaRelay, BASE_HEADERS)) }
 })
 
 /** "I'm heading to Costco": notify the list's other members. */
