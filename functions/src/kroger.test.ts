@@ -28,7 +28,7 @@ describe('pickAisle', () => {
 describe('API calls (fake fetch)', async () => {
   const { findStores, lookupAisle, token, resetTokenCache } = await import('./kroger.js')
   const fake = (body: unknown, ok = true) =>
-    (async () => ({ ok, status: ok ? 200 : 401, json: async () => body })) as unknown as typeof fetch
+    (async () => ({ ok, status: ok ? 200 : 401, json: async () => body, text: async () => JSON.stringify(body) })) as unknown as typeof fetch
 
   it('gets and caches a token', async () => {
     resetTokenCache()
@@ -38,6 +38,14 @@ describe('API calls (fake fetch)', async () => {
   it('reports a bad secret', async () => {
     resetTokenCache()
     await expect(token('id', 'bad', fake({}, false))).rejects.toThrow('Kroger sign-in failed (401)')
+  })
+  it("includes Kroger's reason when a search is refused", async () => {
+    const refused = (async () => ({
+      ok: false,
+      status: 403,
+      text: async () => '{"errors":{"reason":"Forbidden scope","code":"Forbidden"}}',
+    })) as unknown as typeof fetch
+    await expect(findStores('t', '80921', refused)).rejects.toThrow('Kroger store search failed (403: Forbidden scope)')
   })
   it('maps stores', async () => {
     const stores = await findStores('t', '80202', fake({
