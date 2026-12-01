@@ -6,6 +6,16 @@
 
 const API = 'https://api.kroger.com/v1'
 
+/**
+ * Kroger's firewall (Akamai) answers "Access Denied" to requests that look like
+ * bots, including Node's default "node" User-Agent, so identify the app.
+ */
+const BASE_HEADERS = {
+  'User-Agent': 'GroceryList/1.0 (+https://dlswimmer.web.app)',
+  Accept: 'application/json',
+  'Accept-Language': 'en-US,en;q=0.9',
+}
+
 export interface KrogerStore {
   locationId: string
   name: string
@@ -30,6 +40,7 @@ export async function token(clientId: string, secret: string, fetcher = fetch): 
   const res = await fetcher(`${API}/connect/oauth2/token`, {
     method: 'POST',
     headers: {
+      ...BASE_HEADERS,
       'Content-Type': 'application/x-www-form-urlencoded',
       Authorization: `Basic ${Buffer.from(`${clientId}:${secret}`).toString('base64')}`,
     },
@@ -60,7 +71,7 @@ async function failure(what: string, res: Response): Promise<Error> {
 
 export async function findStores(auth: string, zip: string, fetcher = fetch): Promise<KrogerStore[]> {
   const url = `${API}/locations?filter.zipCode.near=${encodeURIComponent(zip)}&filter.radiusInMiles=15&filter.limit=10`
-  const res = await fetcher(url, { headers: { Authorization: `Bearer ${auth}`, Accept: 'application/json' } })
+  const res = await fetcher(url, { headers: { ...BASE_HEADERS, Authorization: `Bearer ${auth}` } })
   if (!res.ok) throw await failure('Kroger store search failed', res)
   const body = (await res.json()) as { data?: RawLocation[] }
   return (body.data ?? []).map((l) => ({
@@ -79,7 +90,7 @@ export async function lookupAisle(
   const url =
     `${API}/products?filter.term=${encodeURIComponent(term)}` +
     `&filter.locationId=${encodeURIComponent(locationId)}&filter.limit=10`
-  const res = await fetcher(url, { headers: { Authorization: `Bearer ${auth}`, Accept: 'application/json' } })
+  const res = await fetcher(url, { headers: { ...BASE_HEADERS, Authorization: `Bearer ${auth}` } })
   if (!res.ok) throw await failure('Kroger product search failed', res)
   const body = (await res.json()) as { data?: RawProduct[] }
   return pickAisle(body.data ?? [])
