@@ -95,8 +95,9 @@ they stay inside its free monthly allowance.
    ```
 
    The app is then live at <https://groceries.dlswimmer.com>, a custom domain on
-   the `dlswimmer` Hosting site (the `site` in [`firebase.json`](firebase.json);
-   also reachable at <https://dlswimmer.web.app>). The domain's CNAME in
+   the project's default Hosting site. [`firebase.json`](firebase.json) deploys
+   the same build to both sites (`grocery-list-d23bc` and `dlswimmer`), so
+   <https://dlswimmer.web.app> keeps working too. The domain's CNAME in
    Cloudflare must stay *DNS only*, not proxied.
    Sign-in runs on that same domain (`VITE_FIREBASE_AUTH_DOMAIN`), which keeps
    Google sign-in working in Safari. For that, add
