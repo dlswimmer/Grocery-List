@@ -95,6 +95,25 @@ accounts with a verified email that is in a list's `memberEmails`:
 These are covered by emulator tests in [`rules-tests/`](rules-tests/rules.test.js)
 (`npm run test:rules`, needs Java).
 
+## Automatic deploys
+
+[`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) lints, tests,
+builds and runs `firebase deploy` (app, rules and functions) on every push to
+`main`. You can also run it by hand from the Actions tab. It needs a deploy key:
+
+1. Open <https://console.cloud.google.com/iam-admin/serviceaccounts?project=grocery-list-d23bc>
+   → *Create service account*, name it `github-deploy`.
+2. Give it these roles: **Firebase Admin**, **Cloud Functions Admin**,
+   **Service Account User**, **Secret Manager Admin**, **Artifact Registry
+   Administrator** and **API Keys Viewer**. Then click *Done*.
+3. Open the new account → *Keys* → *Add key* → *Create new key* → JSON. A file downloads.
+4. In GitHub: repo *Settings* → *Secrets and variables* → *Actions* → *New
+   repository secret*. Name it `FIREBASE_SERVICE_ACCOUNT` and paste the whole
+   JSON file as the value. Then delete the downloaded file.
+
+Until the secret exists, the workflow skips the deploy with a warning. If a
+deploy fails with a permission error, the log names the missing role.
+
 ## Letting Claude (or a script) read your lists
 
 [`scripts/read-lists.mjs`](scripts/read-lists.mjs) prints every list and its

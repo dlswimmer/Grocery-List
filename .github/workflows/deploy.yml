@@ -1,0 +1,66 @@
+# Deploys the app, Firestore rules and (when present) the server functions to
+# Firebase whenever main changes. Needs the FIREBASE_SERVICE_ACCOUNT secret:
+# see "Automatic deploys" in the README.
+name: Deploy to Firebase
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Check for the deploy key
+        id: key
+        env:
+          KEY: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          if [ -z "$KEY" ]; then
+            echo "::warning::FIREBASE_SERVICE_ACCOUNT isn't set, so nothing was deployed. See 'Automatic deploys' in the README."
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Install
+        if: steps.key.outputs.ok == 'true'
+        run: |
+          npm ci
+          if [ -f functions/package.json ]; then npm ci --prefix functions; fi
+
+      - name: Lint and test
+        if: steps.key.outputs.ok == 'true'
+        run: |
+          npm run lint
+          npm test
+          if [ -f functions/package.json ]; then npm test --prefix functions; fi
+
+      - name: Build
+        if: steps.key.outputs.ok == 'true'
+        run: npm run build
+
+      - name: Deploy
+        if: steps.key.outputs.ok == 'true'
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          echo "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/sa.json"
+          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
+          npx --yes firebase-tools@14 deploy --project grocery-list-d23bc --non-interactive --force
+          rm -f "$RUNNER_TEMP/sa.json"
