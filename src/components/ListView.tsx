@@ -9,11 +9,13 @@ import {
   recordPurchase,
   setChecked,
   setWalkOrder,
+  clearWalkOrder,
+  saveWalkLearned,
   updateItem,
 } from '../lib/db'
 import { krogerAisle } from '../lib/server'
 import { sendHeadingOut } from '../lib/push'
-import { groupItems, type GroupMode } from '../lib/group'
+import { groupItems, sectionOf, type GroupMode } from '../lib/group'
 import { estimateTotal, formatPrice } from '../lib/price'
 import { buildIndex } from '../lib/suggest'
 import { itemKey, storeKey } from '../lib/text'
@@ -24,6 +26,7 @@ import { BulkAddSheet } from './BulkAddSheet'
 import { WalkOrderSheet } from './WalkOrderSheet'
 import { HistorySheet } from './HistorySheet'
 import { rhythm } from '../lib/history'
+import { learnedOrder, learnFromTrip, loadTrip, recordCheck, saveTrip } from '../lib/walk'
 import type { Matched } from '../lib/ingredients'
 import { ConfirmButton } from './ConfirmButton'
 import { EditItemSheet } from './EditItemSheet'
@@ -121,35 +124,59 @@ export function ListView({
     ),
   ].slice(0, 4)
 
+  // Learn this store's walking order from the order sections get checked off.
+  const learnFrom = (sections: string[]) => {
+    const changed = learnFromTrip(list.walkLearned?.[storeKey(current)] ?? {}, sections)
+    if (Object.keys(changed).length) void saveWalkLearned(list.id, current, changed)
+  }
+  const learnWalk = (section: string) => {
+    const r = recordCheck(loadTrip(list.id, storeKey(current)), section, Date.now())
+    if (r.ended) learnFrom(r.ended.sections)
+    saveTrip(list.id, storeKey(current), r.trip)
+  }
+  const endTrip = () => {
+    if (!current) return
+    const trip = loadTrip(list.id, storeKey(current))
+    if (trip) learnFrom(trip.sections)
+    saveTrip(list.id, storeKey(current), null)
+  }
+
   const toggle = (item: Item) => {
     setChecked(list.id, item.id, !item.checked)
     if (!item.checked) recordPurchase(list.id, item.name, current)
+    if (!item.checked && current) learnWalk(sectionOf(withAisle(item), mode))
     if (!item.checked && current && !withAisle(item).aisle) setAskAisle(item.id)
     else if (askAisle === item.id) setAskAisle(null)
   }
   const cart = estimateTotal(done.map(withAisle))
-  const walkOrder = current ? list.walkOrder?.[storeKey(current)] : undefined
+  const manualOrder = current ? list.walkOrder?.[storeKey(current)] : undefined
+  const learnedSections = current ? learnedOrder(list.walkLearned?.[storeKey(current)]) : []
+  const walkOrder = manualOrder
+  // A walking order you set by hand wins; otherwise use the one learned from your trips.
+  const learnedWalk = !manualOrder && learnedSections.length >= 2 ? learnedSections : undefined
 
   // At a store linked to King Soopers, look up aisles we don't know yet, a few at a time.
   const kroger = current ? list.kroger?.[storeKey(current)] : undefined
   const tried = useRef(new Set<string>())
-  const missing = visible.filter((i) => !i.aisle).map((i) => i.name)
+  const missing = visible.filter((i) => !i.aisle).map((i) => `${i.name}\t${i.category}`)
   const missingKey = missing.join('|')
   useEffect(() => {
     if (!kroger || !current) return
     const todo = missingKey
       .split('|')
-      .filter((n) => n && !tried.current.has(`${kroger.locationId}:${itemKey(n)}`))
+      .filter(Boolean)
+      .map((entry) => entry.split('\t') as [string, string])
+      .filter(([n]) => !tried.current.has(`${kroger.locationId}:${itemKey(n)}`))
       .slice(0, 8)
     if (!todo.length) return
     let cancelled = false
     void (async () => {
       let found = 0
-      for (const name of todo) {
+      for (const [name, category] of todo) {
         if (cancelled) return
         tried.current.add(`${kroger.locationId}:${itemKey(name)}`)
         try {
-          const r = await krogerAisle(kroger.locationId, name)
+          const r = await krogerAisle(kroger.locationId, name, category)
           if (r?.aisle) {
             const knownPrice = atStore.get(itemKey(name))?.price
             learnAisle(list.id, current, name, r.aisle, knownPrice == null ? r.price : null)
@@ -166,8 +193,8 @@ export function ListView({
     }
   }, [kroger, current, missingKey, list.id, atStore])
   const groups = useMemo(
-    () => groupItems(visible, current ? mode : 'category', walkOrder),
-    [visible, mode, current, walkOrder],
+    () => groupItems(visible, current ? mode : 'category', walkOrder, learnedWalk),
+    [visible, mode, current, walkOrder, learnedWalk],
   )
   const editingItem = items.find((i) => i.id === editing)
 
@@ -381,7 +408,10 @@ export function ListView({
             <ConfirmButton
               className="btn small"
               confirmLabel={`Clear ${done.length}?`}
-              onConfirm={() => void clearChecked(list.id, items)}
+              onConfirm={() => {
+                endTrip()
+                void clearChecked(list.id, items)
+              }}
             >
               Clear
             </ConfirmButton>
@@ -411,7 +441,9 @@ export function ListView({
         <WalkOrderSheet
           store={current}
           order={walkOrder ?? []}
+          learned={learnedSections}
           onSave={(order) => void setWalkOrder(list.id, current, order)}
+          onUseLearned={manualOrder ? () => void clearWalkOrder(list.id, current) : undefined}
           onClose={() => setArranging(false)}
         />
       )}

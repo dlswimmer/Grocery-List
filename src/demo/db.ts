@@ -46,6 +46,23 @@ export async function setWalkOrder(listId: string, store: string, order: string[
   })
 }
 
+export async function saveWalkLearned(listId: string, store: string, scores: Record<string, number>) {
+  update((s) => {
+    const l = s.lists.find((x) => x.id === listId)!
+    const k = storeKey(store)
+    l.walkLearned = { ...l.walkLearned, [k]: { ...l.walkLearned?.[k], ...scores } }
+  })
+}
+
+export async function clearWalkOrder(listId: string, store: string) {
+  update((s) => {
+    const l = s.lists.find((x) => x.id === listId)!
+    const rest = { ...l.walkOrder }
+    delete rest[storeKey(store)]
+    l.walkOrder = rest
+  })
+}
+
 export async function setKrogerStore(
   listId: string,
   store: string,

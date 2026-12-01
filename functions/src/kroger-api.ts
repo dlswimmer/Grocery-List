@@ -67,6 +67,7 @@ export async function lookupAisle(
   term: string,
   fetcher: typeof fetch = fetch,
   headers: Record<string, string> = {},
+  category = '',
 ): Promise<AisleResult | null> {
   const url =
     `${API}/products?filter.term=${encodeURIComponent(term)}` +
@@ -74,14 +75,21 @@ export async function lookupAisle(
   const res = await fetcher(url, { headers: { Accept: 'application/json', ...headers, Authorization: `Bearer ${auth}` } })
   if (!res.ok) throw await failure('Kroger product search failed', res)
   const body = (await res.json()) as { data?: RawProduct[] }
-  return pickAisle(body.data ?? [])
+  return pickAisle(body.data ?? [], category)
 }
 
 /**
  * Most search results for a plain word ("milk") sit in the same aisle, so take
  * the aisle most of the top results share, and the first such product's price.
  */
-export function pickAisle(products: RawProduct[]): AisleResult | null {
+export function pickAisle(all: RawProduct[], category = ''): AisleResult | null {
+  // Prefer products in the item's own category ("Sugar snap peas" in Produce,
+  // not the frozen ones), when Kroger has any.
+  const words = category.toLowerCase().split(/[^a-z]+/).filter((w) => w.length > 2)
+  const inCategory = words.length
+    ? all.filter((p) => p.categories?.some((c) => words.some((w) => c.toLowerCase().includes(w))))
+    : []
+  const products = inCategory.some((p) => formatAisle(p.aisleLocations?.[0])) ? inCategory : all
   const counts = new Map<string, { n: number; first: RawProduct }>()
   for (const p of products) {
     const aisle = formatAisle(p.aisleLocations?.[0])
@@ -115,6 +123,7 @@ export interface RawAisle {
 }
 export interface RawProduct {
   description?: string
+  categories?: string[]
   aisleLocations?: RawAisle[]
   items?: { price?: { regular?: number; promo?: number } }[]
 }

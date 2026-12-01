@@ -31,10 +31,11 @@ service cloud.firestore {
     }
 
     function validList(data) {
-      return data.keys().hasOnly(['name', 'stores', 'walkOrder', 'kroger', 'ownerId', 'memberEmails', 'createdAt'])
+      return data.keys().hasOnly(['name', 'stores', 'walkOrder', 'walkLearned', 'kroger', 'ownerId', 'memberEmails', 'createdAt'])
         && data.name is string && data.name.size() > 0 && data.name.size() <= 100
         && data.stores is list && data.stores.size() <= 20
         && (!('walkOrder' in data) || data.walkOrder is map)
+        && (!('walkLearned' in data) || data.walkLearned is map)
         && (!('kroger' in data) || data.kroger is map)
         && data.memberEmails is list && data.memberEmails.size() >= 1 && data.memberEmails.size() <= 20;
     }

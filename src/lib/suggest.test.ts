@@ -46,6 +46,10 @@ describe('guessCategory', () => {
   it('falls back to the last word', () =>
     expect(guessCategory(index, 'organic baby spinach')).toBe('Produce'))
   it('defaults to Other', () => expect(guessCategory(index, 'xyzzy')).toBe('Other'))
+  it('prefers the longest matching ending', () => {
+    expect(guessCategory(index, 'Sugar Snap Peas')).toBe('Produce')
+    expect(guessCategory(index, 'frozen peas')).toBe('Frozen')
+  })
 })
 
 describe('parseEntry', () => {

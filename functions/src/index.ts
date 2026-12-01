@@ -85,8 +85,9 @@ export const krogerAisle = onCall({ secrets: [KROGER_CLIENT_SECRET, KROGER_RELAY
   await requireInvited(req.auth)
   const locationId = String(req.data?.locationId ?? '')
   const term = String(req.data?.term ?? '').trim().slice(0, 100)
+  const category = String(req.data?.category ?? '').slice(0, 60)
   if (!/^\w{1,20}$/.test(locationId) || !term) throw new HttpsError('invalid-argument', 'Missing store or item.')
-  return { result: await fromKroger('product search', (auth) => lookupAisle(auth, locationId, term, viaRelay, BASE_HEADERS)) }
+  return { result: await fromKroger('product search', (auth) => lookupAisle(auth, locationId, term, viaRelay, BASE_HEADERS, category)) }
 })
 
 /** "I'm heading to Costco": notify the list's other members. */

@@ -7,6 +7,16 @@ describe('formatAisle', () => {
   it('handles nothing', () => expect(formatAisle(undefined)).toBe(''))
 })
 
+describe('pickAisle by category', () => {
+  it("prefers products in the item's category", () => {
+    const frozen = { aisleLocations: [{ number: '40' }], categories: ['Frozen'] }
+    const fresh = { aisleLocations: [{ number: '0', description: 'PRODUCE' }], categories: ['Produce'] }
+    expect(pickAisle([frozen, frozen, fresh], 'Produce')?.aisle).toBe('Produce')
+    expect(pickAisle([frozen, frozen, fresh])?.aisle).toBe('40')
+    expect(pickAisle([frozen, frozen], 'Produce')?.aisle).toBe('40')
+  })
+})
+
 describe('pickAisle', () => {
   const p = (number: string, regular?: number): RawProduct => ({
     description: `thing in ${number}`,

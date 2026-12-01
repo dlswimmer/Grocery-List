@@ -11,6 +11,8 @@ export interface GroceryList {
   stores: string[]
   /** Section (category) order per store, keyed like aisles. Missing = default order. */
   walkOrder?: Record<string, string[]>
+  /** Learned from check-off order: section → score (lower = earlier), per store. */
+  walkLearned?: Record<string, Record<string, number>>
   /** Kroger-family store (King Soopers) each store is linked to, keyed like aisles. */
   kroger?: Record<string, { locationId: string; name: string }>
   ownerId: string

@@ -60,6 +60,22 @@ export function setWalkOrder(listId: string, store: string, order: string[]) {
   return updateDoc(doc(db, 'lists', listId), new FieldPath('walkOrder', storeKey(store)), order)
 }
 
+/** Save learned walking-order scores for some sections at a store. */
+export function saveWalkLearned(listId: string, store: string, scores: Record<string, number>) {
+  const pairs = Object.entries(scores).flatMap(([section, score]) => [
+    new FieldPath('walkLearned', storeKey(store), section),
+    score,
+  ])
+  if (!pairs.length) return Promise.resolve()
+  const [first, value, ...rest] = pairs
+  return updateDoc(doc(db, 'lists', listId), first as FieldPath, value, ...rest)
+}
+
+/** Forget a manual walking order, so the learned one is used again. */
+export function clearWalkOrder(listId: string, store: string) {
+  return updateDoc(doc(db, 'lists', listId), new FieldPath('walkOrder', storeKey(store)), deleteField())
+}
+
 export function setKrogerStore(
   listId: string,
   store: string,
