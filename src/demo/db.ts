@@ -70,7 +70,11 @@ export function learnAisle(listId: string, store: string, name: string, aisle: s
   })
 }
 
-export async function addMember(listId: string, email: string) {
+export async function isInvited(_email: string): Promise<boolean> {
+  return true
+}
+
+export async function addMember(listId: string, email: string, _by?: string) {
   update((s) => {
     const l = s.lists.find((x) => x.id === listId)!
     const e = normalizeEmail(email)

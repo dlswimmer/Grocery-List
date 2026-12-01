@@ -21,6 +21,14 @@ function requireUser(auth: { token: { email?: string; email_verified?: boolean }
   }
 }
 
+/** Invite-only: the caller's email must be in allowedUsers (see firestore.rules). */
+async function requireInvited(auth: Parameters<typeof requireUser>[0]) {
+  requireUser(auth)
+  const email = auth!.token.email!.toLowerCase()
+  const invite = await getFirestore().collection('allowedUsers').doc(email).get()
+  if (!invite.exists) throw new HttpsError('permission-denied', 'This app is invite only.')
+}
+
 async function krogerToken() {
   try {
     return await token(KROGER_CLIENT_ID.value(), KROGER_CLIENT_SECRET.value())
@@ -31,7 +39,7 @@ async function krogerToken() {
 
 /** King Soopers / Kroger stores near a ZIP code. */
 export const krogerStores = onCall({ secrets: [KROGER_CLIENT_SECRET] }, async (req) => {
-  requireUser(req.auth)
+  await requireInvited(req.auth)
   const zip = String(req.data?.zip ?? '').trim()
   if (!/^\d{5}$/.test(zip)) throw new HttpsError('invalid-argument', 'Enter a 5-digit ZIP code.')
   return { stores: await findStores(await krogerToken(), zip) }
@@ -39,7 +47,7 @@ export const krogerStores = onCall({ secrets: [KROGER_CLIENT_SECRET] }, async (r
 
 /** Which aisle an item is in at one Kroger store, plus its shelf price. */
 export const krogerAisle = onCall({ secrets: [KROGER_CLIENT_SECRET] }, async (req) => {
-  requireUser(req.auth)
+  await requireInvited(req.auth)
   const locationId = String(req.data?.locationId ?? '')
   const term = String(req.data?.term ?? '').trim().slice(0, 100)
   if (!/^\w{1,20}$/.test(locationId) || !term) throw new HttpsError('invalid-argument', 'Missing store or item.')

@@ -7,6 +7,7 @@ import {
   deleteField,
   doc,
   FieldPath,
+  getDoc,
   increment,
   serverTimestamp,
   setDoc,
@@ -83,8 +84,24 @@ export function learnAisle(listId: string, store: string, name: string, aisle: s
   )
 }
 
-export function addMember(listId: string, email: string) {
-  return updateDoc(doc(db, 'lists', listId), { memberEmails: arrayUnion(normalizeEmail(email)) })
+/** Share a list. This also invites them to the app, so they can start lists of their own. */
+export async function addMember(listId: string, email: string, by: string) {
+  const who = normalizeEmail(email)
+  // If they were already invited this write is refused (invites can't be
+  // changed), which is fine: sharing the list still works.
+  await setDoc(doc(db, 'allowedUsers', who), { invitedBy: normalizeEmail(by), invitedAt: serverTimestamp() }).catch(
+    () => undefined,
+  )
+  return updateDoc(doc(db, 'lists', listId), { memberEmails: arrayUnion(who) })
+}
+
+/** Whether this email has been invited to the app. You can only check your own. */
+export async function isInvited(email: string): Promise<boolean> {
+  try {
+    return (await getDoc(doc(db, 'allowedUsers', normalizeEmail(email)))).exists()
+  } catch {
+    return false
+  }
 }
 
 export function removeMember(listId: string, email: string) {

@@ -117,13 +117,28 @@ they stay inside its free monthly allowance.
 If you host somewhere other than Firebase Hosting, add that domain under
 Authentication → Settings → Authorized domains.
 
+### Inviting the first person (you)
+
+The app is invite only, so once after the first deploy, add yourself in the
+Firestore console (Firestore Database → Data → *Start collection*):
+
+- Collection ID: `allowedUsers`
+- Document ID: your Google email, all lowercase
+- Field: `invitedBy` (string) = `admin`
+
+Everyone else gets in when someone shares a list with them. To remove someone,
+delete their `allowedUsers` document and remove them from your lists.
+
 ### Security rules
 
 [`firestore.rules`](firestore.rules) gives access only to signed-in Google
 accounts with a verified email that is in a list's `memberEmails`:
 
 - Only members can read a list, its items, or what it has learned.
-- Anyone can create a list, but only with themselves as the only member and owner.
+- **Invite only.** Only emails in the `allowedUsers` collection can start lists
+  or use the server features (King Soopers lookup, notifications). Sharing a
+  list with someone invites them. Nobody can invite themselves.
+- Invited people can create a list, but only with themselves as the only member and owner.
 - Any member can rename the list, edit its stores, or share it with someone new.
 - Only the owner can remove other members or delete the list. Anyone can leave.
 - Nobody can change a list's owner.
@@ -143,7 +158,8 @@ builds and runs `firebase deploy` (app, rules and functions) on every push to
    → *Create service account*, name it `github-deploy`.
 2. Give it these roles: **Firebase Admin**, **Cloud Functions Admin**,
    **Service Account User**, **Secret Manager Admin**, **Artifact Registry
-   Administrator** and **API Keys Viewer**. Then click *Done*.
+   Administrator**, **API Keys Viewer** and **Service Usage Admin** (so it can turn
+   on the APIs that functions need). Then click *Done*.
 3. Open the new account → *Keys* → *Add key* → *Create new key* → JSON. A file downloads.
 4. In GitHub: repo *Settings* → *Secrets and variables* → *Actions* → *New
    repository secret*. Name it `FIREBASE_SERVICE_ACCOUNT` and paste the whole
@@ -211,6 +227,7 @@ npm run build
 ## Data model
 
 ```
+allowedUsers/{email}                       ← invite list: invitedBy, invitedAt
 lists/{listId}
   name, stores[], walkOrder{ <store>: [category…] }, ownerId, memberEmails[], createdAt
 lists/{listId}/items/{itemId}
