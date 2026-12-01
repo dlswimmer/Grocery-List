@@ -153,6 +153,8 @@ export interface ItemFacts {
   price?: number | null
   /** Note for the new item, e.g. the brand from a photo. */
   note?: string
+  /** UPC or item number at `atStore`, from a photo. */
+  barcode?: string | null
 }
 
 /**
@@ -171,6 +173,7 @@ function learn(listId: string, atStore: string, item: ItemFacts, countUse: boole
       store: item.store.trim(),
       ...(item.aisle.trim() ? { aisles: { [storeKey(atStore)]: item.aisle.trim() } } : {}),
       ...(atStore && typeof item.price === 'number' ? { prices: { [storeKey(atStore)]: item.price } } : {}),
+      ...(atStore && item.barcode ? { codes: { [storeKey(atStore)]: item.barcode } } : {}),
       ...(countUse ? { useCount: increment(1), lastUsed: serverTimestamp() } : {}),
     },
     { merge: true },
@@ -194,7 +197,7 @@ export function addItem(
     addedBy: user.uid,
     addedByName: user.name,
     price: item.price ?? null,
-    barcode: null,
+    barcode: item.barcode || null,
   }
   // Don't await: with the offline cache these resolve only once the server
   // acknowledges, but the UI updates immediately from the local write.
@@ -204,7 +207,7 @@ export function addItem(
 
 export function updateItem(list: GroceryList, atStore: string, item: Item, changes: Partial<Omit<Item, 'id'>>) {
   void updateDoc(doc(itemsCol(list.id), item.id), changes)
-  if (['category', 'aisle', 'name', 'store', 'price'].some((k) => k in changes)) {
+  if (['category', 'aisle', 'name', 'store', 'price', 'barcode'].some((k) => k in changes)) {
     const next = { ...item, ...changes }
     // Aisles and prices only mean something at a specific store.
     void learn(list.id, atStore, { ...next, aisle: atStore ? next.aisle : '', price: atStore ? next.price : null }, false)

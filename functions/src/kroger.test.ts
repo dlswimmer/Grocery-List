@@ -1,10 +1,18 @@
 import { describe, expect, it } from 'vitest'
-import { formatAisle, pickAisle, type RawProduct } from './kroger.js'
+import { formatAisle, krogerProductIds, pickAisle, type RawProduct } from './kroger.js'
 
 describe('formatAisle', () => {
   it('uses the aisle number', () => expect(formatAisle({ number: '14', description: 'AISLE 14' })).toBe('14'))
   it('names departments', () => expect(formatAisle({ number: '0', description: 'PRODUCE' })).toBe('Produce'))
   it('handles nothing', () => expect(formatAisle(undefined)).toBe(''))
+})
+
+describe('krogerProductIds', () => {
+  it('tries the UPC with and without its check digit, padded to 13', () => {
+    expect(krogerProductIds('0 11110 41700 5')).toEqual(['0011110417005', '0001111041700'])
+    expect(krogerProductIds('')).toEqual([])
+    expect(krogerProductIds('12345')).toEqual([])
+  })
 })
 
 describe('pickAisle by category', () => {
@@ -68,5 +76,23 @@ describe('API calls (fake fetch)', async () => {
       data: [{ description: 'Kroger 2% Milk', aisleLocations: [{ number: '14' }], items: [{ price: { regular: 3.79 } }] }],
     }))
     expect(r).toEqual({ aisle: '14', product: 'Kroger 2% Milk', price: 3.79 })
+  })
+  it('looks up by UPC first, then falls back to the name', async () => {
+    const urls: string[] = []
+    const route = (async (url: string) => {
+      urls.push(url)
+      const body = url.includes('productId')
+        ? { data: [{ description: 'Tostitos Scoops', aisleLocations: [{ number: '25' }] }] }
+        : { data: [] }
+      return { ok: true, status: 200, json: async () => body, text: async () => '' }
+    }) as unknown as typeof fetch
+    const r = await lookupAisle('t', '62000123', 'Tortilla Chips', route, {}, 'Snacks', '028400071930')
+    expect(r?.aisle).toBe('25')
+    expect(urls[0]).toContain('filter.productId=0028400071930,0002840007193')
+    const none = (async (url: string) => {
+      urls.push(url)
+      return { ok: true, status: 200, json: async () => ({ data: url.includes('productId') ? [] : [{ aisleLocations: [{ number: '7' }] }] }) }
+    }) as unknown as typeof fetch
+    expect((await lookupAisle('t', '1', 'chips', none, {}, '', '028400071930'))?.aisle).toBe('7')
   })
 })

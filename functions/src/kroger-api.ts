@@ -68,7 +68,19 @@ export async function lookupAisle(
   fetcher: typeof fetch = fetch,
   headers: Record<string, string> = {},
   category = '',
+  upc = '',
 ): Promise<AisleResult | null> {
+  // A UPC from a shelf-tag photo finds the exact product; fall back to the name.
+  const ids = krogerProductIds(upc)
+  if (ids.length) {
+    const byId =
+      `${API}/products?filter.productId=${ids.join(',')}` + `&filter.locationId=${encodeURIComponent(locationId)}`
+    const r = await fetcher(byId, { headers: { Accept: 'application/json', ...headers, Authorization: `Bearer ${auth}` } })
+    if (r.ok) {
+      const found = pickAisle(((await r.json()) as { data?: RawProduct[] }).data ?? [])
+      if (found) return found
+    }
+  }
   const url =
     `${API}/products?filter.term=${encodeURIComponent(term)}` +
     `&filter.locationId=${encodeURIComponent(locationId)}&filter.limit=10`
@@ -76,6 +88,17 @@ export async function lookupAisle(
   if (!res.ok) throw await failure('Kroger product search failed', res)
   const body = (await res.json()) as { data?: RawProduct[] }
   return pickAisle(body.data ?? [], category)
+}
+
+/**
+ * Kroger product IDs are the UPC without its check digit, padded to 13 digits.
+ * A tag may print the UPC with or without the check digit, so try both.
+ */
+export function krogerProductIds(code: string): string[] {
+  const d = code.replace(/\D/g, '')
+  if (d.length < 8 || d.length > 14) return []
+  const pad = (s: string) => s.padStart(13, '0').slice(-13)
+  return [...new Set([pad(d), pad(d.slice(0, -1))])]
 }
 
 /**

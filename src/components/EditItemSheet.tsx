@@ -88,6 +88,11 @@ export function EditItemSheet({
             inputMode="decimal"
           />
         </label>
+        {item.barcode && (
+          <p className="muted small">
+            {item.barcode.length >= 8 ? 'UPC' : 'Item #'} {item.barcode}
+          </p>
+        )}
         {priceSteps.length > 0 && (
           <p className="muted small price-history">
             Price history at {currentStore}:{' '}

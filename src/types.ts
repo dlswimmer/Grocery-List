@@ -45,7 +45,7 @@ export interface Item {
   checkedAt?: Timestamp | null
   /** Price per item, in dollars (optional). */
   price?: number | null
-  // Reserved for later; not used by the UI yet.
+  /** UPC or store item number, read from a shelf-tag photo. */
   barcode?: string | null
 }
 
@@ -69,6 +69,8 @@ export interface LearnedItem {
   prices?: Record<string, number>
   /** Every price seen per store, keyed like `aisles`: p = dollars, at = ms since epoch. */
   priceLog?: Record<string, PricePoint[]>
+  /** UPC or store item number per store, from shelf-tag photos, keyed like `aisles`. */
+  codes?: Record<string, string>
   useCount: number
   lastUsed?: Timestamp
   price?: number | null

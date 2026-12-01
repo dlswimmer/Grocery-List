@@ -90,8 +90,9 @@ export const krogerAisle = onCall({ secrets: [KROGER_CLIENT_SECRET, KROGER_RELAY
   const locationId = String(req.data?.locationId ?? '')
   const term = String(req.data?.term ?? '').trim().slice(0, 100)
   const category = String(req.data?.category ?? '').slice(0, 60)
+  const upc = String(req.data?.upc ?? '').replace(/\D/g, '').slice(0, 14)
   if (!/^\w{1,20}$/.test(locationId) || !term) throw new HttpsError('invalid-argument', 'Missing store or item.')
-  return { result: await fromKroger('product search', (auth) => lookupAisle(auth, locationId, term, viaRelay, BASE_HEADERS, category)) }
+  return { result: await fromKroger('product search', (auth) => lookupAisle(auth, locationId, term, viaRelay, BASE_HEADERS, category, upc)) }
 })
 
 /** Read a shelf tag or product photo: name, brand, price and section. */

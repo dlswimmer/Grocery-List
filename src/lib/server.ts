@@ -24,18 +24,25 @@ export async function findKrogerStores(zip: string): Promise<KrogerStore[]> {
   return (await call({ zip })).data.stores
 }
 
-export async function krogerAisle(locationId: string, term: string, category = ''): Promise<AisleResult | null> {
-  const call = httpsCallable<{ locationId: string; term: string; category: string }, { result: AisleResult | null }>(
-    functions,
-    'krogerAisle',
-  )
-  return (await call({ locationId, term, category })).data.result
+export async function krogerAisle(
+  locationId: string,
+  term: string,
+  category = '',
+  upc = '',
+): Promise<AisleResult | null> {
+  const call = httpsCallable<
+    { locationId: string; term: string; category: string; upc: string },
+    { result: AisleResult | null }
+  >(functions, 'krogerAisle')
+  return (await call({ locationId, term, category, upc })).data.result
 }
 
 export interface TagResult {
   name: string
   /** Brand and variety, e.g. "Tostitos Scoops" ("" if unclear). */
   brand: string
+  /** UPC digits, or the store's item number ("" if none was readable). */
+  code: string
   price: number | null
   category: string
 }

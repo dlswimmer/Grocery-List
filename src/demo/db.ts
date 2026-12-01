@@ -141,6 +141,7 @@ function learn(listId: string, atStore: string, item: ItemFacts, countUse: boole
         atStore && typeof item.price === 'number'
           ? { ...prev.prices, [storeKey(atStore)]: item.price }
           : prev.prices,
+      codes: atStore && item.barcode ? { ...prev.codes, [storeKey(atStore)]: item.barcode } : prev.codes,
       useCount: prev.useCount + (countUse ? 1 : 0),
     }
   })
@@ -151,7 +152,7 @@ export function addItem(list: GroceryList, user: { uid: string; name: string }, 
     ;(s.items[list.id] ??= []).push({
       id: newId(), name: item.name.trim(), category: item.category, store: item.store.trim(),
       aisle: item.aisle.trim(), quantity: item.quantity.trim(), note: (item.note ?? '').trim(), checked: false, addedBy: user.uid, addedByName: user.name,
-      price: item.price ?? null, barcode: null,
+      price: item.price ?? null, barcode: item.barcode || null,
     })
   })
   learn(list.id, atStore, item, true)
@@ -166,7 +167,7 @@ function patch(listId: string, itemId: string, changes: Partial<Item>) {
 
 export function updateItem(list: GroceryList, atStore: string, item: Item, changes: Partial<Omit<Item, 'id'>>) {
   patch(list.id, item.id, changes)
-  if (['category', 'aisle', 'name', 'store', 'price'].some((k) => k in changes)) {
+  if (['category', 'aisle', 'name', 'store', 'price', 'barcode'].some((k) => k in changes)) {
     const next = { ...item, ...changes }
     learn(list.id, atStore, { ...next, aisle: atStore ? next.aisle : '', price: atStore ? next.price : null }, false)
   }
