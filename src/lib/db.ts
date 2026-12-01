@@ -4,6 +4,7 @@ import {
   arrayUnion,
   collection,
   deleteDoc,
+  deleteField,
   doc,
   FieldPath,
   increment,
@@ -56,6 +57,30 @@ export function removeStore(listId: string, store: string) {
 
 export function setWalkOrder(listId: string, store: string, order: string[]) {
   return updateDoc(doc(db, 'lists', listId), new FieldPath('walkOrder', storeKey(store)), order)
+}
+
+export function setKrogerStore(
+  listId: string,
+  store: string,
+  kroger: { locationId: string; name: string } | null,
+) {
+  return updateDoc(doc(db, 'lists', listId), new FieldPath('kroger', storeKey(store)), kroger ?? deleteField())
+}
+
+/** Save an aisle (and price, if none yet) found for an item at a store. */
+export function learnAisle(listId: string, store: string, name: string, aisle: string, price: number | null) {
+  const key = itemKey(name)
+  if (!key || !aisle) return
+  void setDoc(
+    doc(catalogCol(listId), key),
+    {
+      key,
+      name,
+      aisles: { [storeKey(store)]: aisle },
+      ...(price != null ? { prices: { [storeKey(store)]: price } } : {}),
+    },
+    { merge: true },
+  )
 }
 
 export function addMember(listId: string, email: string) {

@@ -251,3 +251,13 @@ textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
 .history li:first-child { border-top: none; }
 .history-text { flex: 1; display: flex; flex-direction: column; min-width: 0; }
 .add-bar .btn { white-space: nowrap; }
+
+.store-row { align-items: flex-start !important; }
+.store-row-text { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; flex: 1; min-width: 0; }
+.kroger-search { display: flex; flex-direction: column; gap: 6px; width: 100%; margin-top: 4px; }
+.kroger-results { list-style: none; margin: 0; padding: 0; }
+.kroger-link { text-align: left; }
+
+.heading-out { margin: 4px 0 8px; }
+.notify .switch-row { display: flex; align-items: center; gap: 10px; flex-direction: row; }
+.notify .switch-row input { width: 20px; height: 20px; }

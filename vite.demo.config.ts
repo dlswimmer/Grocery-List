@@ -14,6 +14,8 @@ const swaps: Record<string, string> = {
   [src('lib/session.ts')]: src('demo/session.ts'),
   [src('hooks/useAuth.ts')]: src('demo/useAuth.ts'),
   [src('hooks/useFirestore.ts')]: src('demo/useFirestore.ts'),
+  [src('lib/server.ts')]: src('demo/server.ts'),
+  [src('lib/push.ts')]: src('demo/push.ts'),
 }
 
 function demoBackend(): Plugin {

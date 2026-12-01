@@ -41,13 +41,22 @@ keeps working with bad signal in the store.
   you're about due to buy first (with a dot). Items show who added them,
   and you get a heads-up when someone else adds something.
 
-Planned (needs a small server function): King Soopers aisle lookup (Kroger
-API), snapping a shelf tag to fill in an item and its price, and a "heading to
-the store" notification to the other person. Items already have a reserved `barcode` field.
+- **King Soopers aisles.** In List settings, link a store to a King Soopers
+  (or any Kroger) location by ZIP. While you shop there, items without an aisle
+  are looked up automatically and remembered.
+- **"Heading to the store."** With a store picked, tap *Heading to …? Let the
+  others know* and everyone else on the list gets a phone notification, so
+  they can add what they need. Turn notifications on per phone in List
+  settings → Notifications.
+
+Planned: snapping a shelf tag or product to fill in an item and its price.
+Items already have a reserved `barcode` field.
 
 ## Firebase setup (one time)
 
-Everything here fits in Firebase's free Spark plan.
+Steps 1 to 6 fit in Firebase's free Spark plan. The King Soopers lookup and
+notifications (step 7) need the pay-as-you-go Blaze plan; at two people's use
+they stay inside its free monthly allowance.
 
 1. **Create a project** at <https://console.firebase.google.com> (Analytics can be off).
 2. **Enable Google sign-in:** Build → Authentication → Get started → Sign-in
@@ -86,6 +95,25 @@ Everything here fits in Firebase's free Spark plan.
    phone and use *Add to Home Screen* (Safari share menu on iPhone, ⋮ menu in
    Chrome on Android).
 
+7. **Server features (optional): King Soopers aisles and notifications.**
+   - Upgrade the project to **Blaze** (Firebase console, bottom left, *Upgrade*).
+     If it hangs, link billing at
+     <https://console.cloud.google.com/billing/linkedaccount?project=grocery-list-d23bc>.
+   - **Kroger:** create an app at <https://developer.kroger.com> (Products and
+     Locations, public). The client ID goes in [`functions/.env`](functions/.env).
+     The client secret goes in Secret Manager, never in the repo:
+
+     ```sh
+     npx firebase-tools functions:secrets:set KROGER_CLIENT_SECRET
+     ```
+
+   - **Notifications:** Project settings → Cloud Messaging → Web Push
+     certificates → *Generate key pair*. Put the public key in `.env.production`
+     as `VITE_FIREBASE_VAPID_KEY`. (It's public; the private half stays with Google.)
+   - Deploy again with `npm run deploy`. That now also deploys the functions.
+   - On iPhone, notifications only work after *Add to Home Screen*, opened from
+     the Home Screen icon (iOS 16.4 or later).
+
 If you host somewhere other than Firebase Hosting, add that domain under
 Authentication → Settings → Authorized domains.
 
@@ -99,6 +127,8 @@ accounts with a verified email that is in a list's `memberEmails`:
 - Any member can rename the list, edit its stores, or share it with someone new.
 - Only the owner can remove other members or delete the list. Anyone can leave.
 - Nobody can change a list's owner.
+- A phone can save its own notification token. Nobody can read tokens; only
+  the server function does.
 
 These are covered by emulator tests in [`rules-tests/`](rules-tests/rules.test.js)
 (`npm run test:rules`, needs Java).
@@ -189,13 +219,19 @@ lists/{listId}/items/{itemId}
 lists/{listId}/catalog/{itemKey}          ← what this list has learned
   name, category, store, aisles{ <store>: aisle }, prices{ <store>: price },
   boughtAt[], lastBoughtStore, useCount, lastUsed, barcode (reserved)
+pushTokens/{fcmToken}                     ← one per phone with notifications on
+  uid, email, updatedAt
 ```
+
+`lists/{listId}.kroger{ <store>: { locationId, name } }` links a store to a Kroger location.
 
 ## Code map
 
 - `src/data/catalog.ts`: the built-in item catalog. `src/data/categories.ts`: categories in store-walk order.
 - `src/lib/suggest.ts`: autocomplete ranking and category guessing.
 - `src/lib/db.ts`: all Firestore reads and writes.
+- `src/lib/server.ts`, `src/lib/push.ts`: calls to the server functions, notifications.
+- `functions/src/`: Firebase Functions (`kroger.ts` for the Kroger API, `push.ts` for notifications).
 - `src/components/`: UI (add bar, item rows, edit sheet, list menu and settings).
 
 ## License

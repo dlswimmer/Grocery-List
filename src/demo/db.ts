@@ -46,6 +46,30 @@ export async function setWalkOrder(listId: string, store: string, order: string[
   })
 }
 
+export async function setKrogerStore(
+  listId: string,
+  store: string,
+  kroger: { locationId: string; name: string } | null,
+) {
+  update((s) => {
+    const l = s.lists.find((x) => x.id === listId)!
+    const next = { ...l.kroger }
+    if (kroger) next[storeKey(store)] = kroger
+    else delete next[storeKey(store)]
+    l.kroger = next
+  })
+}
+
+export function learnAisle(listId: string, store: string, name: string, aisle: string, price: number | null) {
+  const key = itemKey(name)
+  update((s) => {
+    const e = s.catalog[listId]?.[key]
+    if (!e) return
+    e.aisles = { ...e.aisles, [storeKey(store)]: aisle }
+    if (price != null) e.prices = { ...e.prices, [storeKey(store)]: price }
+  })
+}
+
 export async function addMember(listId: string, email: string) {
   update((s) => {
     const l = s.lists.find((x) => x.id === listId)!
