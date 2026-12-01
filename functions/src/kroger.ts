@@ -51,7 +51,7 @@ async function failure(what: string, res: Response): Promise<Error> {
   let reason = text.replace(/\s+/g, ' ').slice(0, 200)
   try {
     const j = JSON.parse(text) as { errors?: { reason?: string }; error_description?: string; message?: string }
-    reason = j.errors?.reason ?? j.error_description ?? j.message ?? reason
+    reason = j.errors?.reason ?? j.error_description ?? j.message ?? ''
   } catch {
     /* not JSON */
   }
