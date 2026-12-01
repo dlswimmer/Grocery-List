@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { CATEGORIES } from '../data/categories'
+import { formatPrice, parsePrice } from '../lib/price'
 import type { Item } from '../types'
 import { Sheet } from './Sheet'
 
@@ -24,6 +25,7 @@ export function EditItemSheet({
   const [aisle, setAisle] = useState(item.aisle)
   const [note, setNote] = useState(item.note)
   const [store, setStore] = useState(item.store)
+  const [price, setPrice] = useState(typeof item.price === 'number' ? item.price.toFixed(2) : '')
   const storeOptions = item.store && !stores.includes(item.store) ? [...stores, item.store] : stores
   const categories = (CATEGORIES as readonly string[]).includes(category)
     ? CATEGORIES
@@ -37,6 +39,8 @@ export function EditItemSheet({
     if (aisle !== item.aisle) changes.aisle = aisle.trim()
     if (note !== item.note) changes.note = note.trim()
     if (store !== item.store) changes.store = store
+    const p = parsePrice(price)
+    if (p !== (item.price ?? null)) changes.price = p
     if (Object.keys(changes).length) onSave(changes)
     onClose()
   }
@@ -71,6 +75,15 @@ export function EditItemSheet({
             </label>
           )}
         </div>
+        <label>
+          Price{currentStore ? ` at ${currentStore}` : ''} (optional)
+          <input
+            value={price}
+            onChange={(e) => setPrice(e.target.value)}
+            placeholder={typeof item.price === 'number' ? formatPrice(item.price) : '$0.00'}
+            inputMode="decimal"
+          />
+        </label>
         {stores.length > 0 && (
           <label>
             Buy at

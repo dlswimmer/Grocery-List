@@ -112,6 +112,12 @@ describe('items and catalog', () => {
     await assertFails(setDoc(doc(db, 'lists/home/items/eggs'), { name: 'Eggs' }))
     await assertFails(getDoc(doc(db, 'lists/home/catalog/milk')))
   })
+  it('prices must be numbers', async () => {
+    const db = as(WIFE)
+    await assertSucceeds(setDoc(doc(db, 'lists/home/items/a'), { name: 'A', price: 3.49 }))
+    await assertSucceeds(setDoc(doc(db, 'lists/home/items/b'), { name: 'B', price: null }))
+    await assertFails(setDoc(doc(db, 'lists/home/items/c'), { name: 'C', price: 'cheap' }))
+  })
   it('items need a name', async () => {
     await assertFails(setDoc(doc(as(WIFE), 'lists/home/items/blank'), { name: '' }))
   })

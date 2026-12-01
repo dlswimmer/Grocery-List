@@ -24,14 +24,15 @@ export function groupItems(items: Item[], mode: GroupMode): Group[] {
     let key: string, label: string, sort: [number, number, string]
     if (mode === 'aisle' && item.aisle) {
       const [n, s] = aisleSortKey(item.aisle)
-      key = `a:${item.aisle.toLowerCase()}`
+      key = `g:${item.aisle.toLowerCase()}`
       label = /^[A-Z]?\d/i.test(item.aisle) ? `Aisle ${item.aisle}` : item.aisle
       sort = [0, n, s]
     } else {
-      key = `c:${item.category}`
+      key = `g:${item.category.toLowerCase()}`
       label = item.category
       sort = [1, categoryRank(item.category), item.category]
     }
+    // An aisle named like a category ("Produce") shares that category's group.
     if (!groups.has(key)) groups.set(key, { key, label, items: [], sort })
     groups.get(key)!.items.push(item)
   }

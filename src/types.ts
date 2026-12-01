@@ -32,8 +32,9 @@ export interface Item {
   addedByName?: string
   createdAt?: Timestamp
   checkedAt?: Timestamp | null
-  // Reserved for later features; not used by the UI yet.
+  /** Price per item, in dollars (optional). */
   price?: number | null
+  // Reserved for later; not used by the UI yet.
   barcode?: string | null
 }
 
@@ -49,6 +50,8 @@ export interface LearnedItem {
   aisles: Record<string, string>
   /** Store this item is usually bought at ("" = any). */
   store?: string
+  /** Last price paid per store, keyed like `aisles`. */
+  prices?: Record<string, number>
   useCount: number
   lastUsed?: Timestamp
   price?: number | null

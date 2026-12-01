@@ -209,3 +209,5 @@ input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: -1
 .demo-welcome strong { color: var(--accent); }
 .demo-welcome ul { margin: 0; padding-left: 1.1rem; font-size: 0.9rem; display: flex; flex-direction: column; gap: 3px; }
 .link.small { font-size: inherit; padding: 0; }
+
+.item-price { margin-left: auto; padding-left: 8px; font-size: 0.85rem; color: var(--muted); font-variant-numeric: tabular-nums; flex-shrink: 0; }

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useItems, useLearned } from '../hooks/useFirestore'
 import { addItem, clearChecked, deleteItem, setChecked, updateItem } from '../lib/db'
 import { groupItems, type GroupMode } from '../lib/group'
+import { estimateTotal, formatPrice } from '../lib/price'
 import { buildIndex } from '../lib/suggest'
 import { itemKey, storeKey } from '../lib/text'
 import type { GroceryList, Item } from '../types'
@@ -55,17 +56,24 @@ export function ListView({
   useEffect(() => write(`store:${list.id}`, current), [list.id, current])
 
   const index = useMemo(() => buildIndex(learned, current), [learned, current])
-  const aisles = useMemo(() => {
-    const m = new Map<string, string>()
+  const atStore = useMemo(() => {
+    const m = new Map<string, { aisle?: string; price?: number }>()
+    if (!current) return m
     for (const l of learned) {
-      const a = current ? l.aisles?.[storeKey(current)] : ''
-      if (a) m.set(l.key, a)
+      m.set(l.key, { aisle: l.aisles?.[storeKey(current)], price: l.prices?.[storeKey(current)] })
     }
     return m
   }, [learned, current])
 
-  // Aisle shown depends on the store being shopped.
-  const withAisle = (i: Item): Item => ({ ...i, aisle: aisles.get(itemKey(i.name)) ?? '' })
+  // Aisle (and, if the item has none, price) shown depends on the store being shopped.
+  const withAisle = (i: Item): Item => {
+    const known = atStore.get(itemKey(i.name))
+    return {
+      ...i,
+      aisle: known?.aisle ?? '',
+      price: typeof i.price === 'number' ? i.price : (known?.price ?? null),
+    }
+  }
   const here = (i: Item) => !current || !i.store || storeKey(i.store) === storeKey(current)
 
   const live = items.filter((i) => !pendingDelete.has(i.id))
@@ -73,6 +81,8 @@ export function ListView({
   const visible = open.filter(here).map(withAisle)
   const elsewhere = open.filter((i) => !here(i))
   const done = live.filter((i) => i.checked)
+  const left = estimateTotal(visible)
+  const cart = estimateTotal(done.map(withAisle))
   const groups = useMemo(() => groupItems(visible, current ? mode : 'category'), [visible, mode, current])
   const editingItem = items.find((i) => i.id === editing)
 
@@ -180,6 +190,7 @@ export function ListView({
             category: u.category,
             store: u.store ?? '',
             aisle: current ? (u.aisles?.[storeKey(current)] ?? '') : '',
+            price: current ? (u.prices?.[storeKey(current)] ?? null) : null,
             quantity: '',
           })
         }
@@ -188,6 +199,7 @@ export function ListView({
       <div className="toolbar">
         <span className="muted small">
           {visible.length} to get{current ? ` at ${current}` : ''}
+          {left.priced > 0 && ` · about ${formatPrice(left.total)}`}
         </span>
         {current && (
           <div className="segmented" role="group" aria-label="Group by">
@@ -228,6 +240,7 @@ export function ListView({
           <div className="cart-header">
             <button className="link" onClick={() => setShowCart((s) => !s)} aria-expanded={showCart}>
               {showCart ? '▾' : '▸'} In the cart ({done.length})
+              {cart.priced > 0 && ` · ${formatPrice(cart.total)}`}
             </button>
             <ConfirmButton
               className="btn small"
@@ -237,7 +250,7 @@ export function ListView({
               Clear
             </ConfirmButton>
           </div>
-          {showCart && <ul className="items">{done.map((item) => row(item, false))}</ul>}
+          {showCart && <ul className="items">{done.map((item) => row(withAisle(item), false))}</ul>}
         </section>
       )}
 

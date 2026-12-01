@@ -74,6 +74,8 @@ export interface ItemFacts {
   aisle: string
   /** Only-at store for the item ("" = any). */
   store: string
+  /** Price at `atStore`, if known. */
+  price?: number | null
 }
 
 /**
@@ -91,6 +93,7 @@ function learn(listId: string, atStore: string, item: ItemFacts, countUse: boole
       category: item.category,
       store: item.store.trim(),
       ...(item.aisle.trim() ? { aisles: { [storeKey(atStore)]: item.aisle.trim() } } : {}),
+      ...(atStore && typeof item.price === 'number' ? { prices: { [storeKey(atStore)]: item.price } } : {}),
       ...(countUse ? { useCount: increment(1), lastUsed: serverTimestamp() } : {}),
     },
     { merge: true },
@@ -113,7 +116,7 @@ export function addItem(
     checked: false,
     addedBy: user.uid,
     addedByName: user.name,
-    price: null,
+    price: item.price ?? null,
     barcode: null,
   }
   // Don't await: with the offline cache these resolve only once the server
@@ -124,10 +127,10 @@ export function addItem(
 
 export function updateItem(list: GroceryList, atStore: string, item: Item, changes: Partial<Omit<Item, 'id'>>) {
   void updateDoc(doc(itemsCol(list.id), item.id), changes)
-  if ('category' in changes || 'aisle' in changes || 'name' in changes || 'store' in changes) {
+  if (['category', 'aisle', 'name', 'store', 'price'].some((k) => k in changes)) {
     const next = { ...item, ...changes }
-    // An aisle only means something at a specific store.
-    void learn(list.id, atStore, { ...next, aisle: atStore ? next.aisle : '' }, false)
+    // Aisles and prices only mean something at a specific store.
+    void learn(list.id, atStore, { ...next, aisle: atStore ? next.aisle : '', price: atStore ? next.price : null }, false)
   }
 }
 

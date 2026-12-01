@@ -15,8 +15,17 @@ interface State {
   catalog: Record<string, Record<string, LearnedItem>>
 }
 
-const KEY = 'grocery-demo-v3'
+const KEY = 'grocery-demo-v4'
 const id = () => Math.random().toString(36).slice(2, 10)
+
+const PRICES: Record<string, Record<string, number>> = {
+  'milk': { costco: 3.29, walmart: 3.48, 'king soopers': 3.79 },
+  'eggs': { costco: 4.99, walmart: 3.97, 'king soopers': 4.49 },
+  'coffee': { costco: 15.99, walmart: 9.98, 'king soopers': 10.99 },
+  'bananas': { costco: 1.99, walmart: 1.32, 'king soopers': 1.49 },
+  'paper towels': { costco: 23.99 },
+  'rotisserie chicken': { costco: 4.99 },
+}
 
 function seed(): State {
   const listId = 'demo-groceries'
@@ -56,7 +65,7 @@ function seed(): State {
     ['dish soap', 'Dish soap', 'Household & Cleaning', '', { costco: '20', walmart: 'B4' }, 3],
     ['ice cream', 'Ice cream', 'Frozen', '', { costco: '15', walmart: 'F2', 'king soopers': '18' }, 4],
   ] as const) {
-    learned[key] = { key, name, category, store, aisles: { ...aisles }, useCount: count }
+    learned[key] = { key, name, category, store, aisles: { ...aisles }, prices: PRICES[key], useCount: count }
   }
   return {
     lists: [

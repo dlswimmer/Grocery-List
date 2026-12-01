@@ -22,8 +22,14 @@ keeps working with bad signal in the store.
 - **Works offline.** Firestore's offline cache keeps the list on the phone and
   syncs when you're back online.
 
-Price, barcode scanning and similar details are planned. The data model already
-has `price` and `barcode` fields on items and learned items for them.
+- **Optional prices.** Give an item a price and it's remembered per store. The
+  list shows an estimated total for what's left and what's in the cart.
+- **Quick to use.** Swipe right to check off, swipe left to delete (with undo).
+  "Usuals" re-add things you buy often in one tap. Items show who added them,
+  and you get a heads-up when someone else adds something.
+
+Planned: King Soopers aisle lookup (Kroger API) and snapping a shelf tag to fill
+in an item and its price. Items already have a reserved `barcode` field.
 
 ## Firebase setup (one time)
 
@@ -142,11 +148,11 @@ npm run build
 lists/{listId}
   name, stores[], ownerId, memberEmails[], createdAt
 lists/{listId}/items/{itemId}
-  name, category, store ("" = any), aisle, quantity, note, checked, checkedAt, addedBy, createdAt,
-  price (reserved), barcode (reserved)
+  name, category, store ("" = any), aisle, quantity, note, price, checked, checkedAt,
+  addedBy, addedByName, createdAt, barcode (reserved)
 lists/{listId}/catalog/{itemKey}          ← what this list has learned
-  name, category, store, aisles{ <store>: aisle }, useCount, lastUsed,
-  price (reserved), barcode (reserved)
+  name, category, store, aisles{ <store>: aisle }, prices{ <store>: price },
+  useCount, lastUsed, barcode (reserved)
 ```
 
 ## Code map

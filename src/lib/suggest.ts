@@ -10,6 +10,8 @@ export interface Suggestion {
   aisle: string
   /** Store the item is usually bought at ("" = any). */
   store: string
+  /** Last price paid at the store being shopped, if known. */
+  price: number | null
   learned: boolean
 }
 
@@ -17,7 +19,7 @@ export interface Suggestion {
 export function buildIndex(learned: LearnedItem[], store: string): Suggestion[] {
   const byKey = new Map<string, Suggestion & { score: number }>()
   for (const item of BUILT_IN_CATALOG) {
-    byKey.set(itemKey(item.name), { ...item, aisle: '', store: '', learned: false, score: 0 })
+    byKey.set(itemKey(item.name), { ...item, aisle: '', store: '', price: null, learned: false, score: 0 })
   }
   for (const l of learned) {
     byKey.set(l.key, {
@@ -25,6 +27,7 @@ export function buildIndex(learned: LearnedItem[], store: string): Suggestion[] 
       category: l.category || DEFAULT_CATEGORY,
       aisle: store ? (l.aisles?.[storeKey(store)] ?? '') : '',
       store: l.store ?? '',
+      price: store ? (l.prices?.[storeKey(store)] ?? null) : null,
       learned: true,
       score: l.useCount ?? 1,
     })

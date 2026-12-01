@@ -8,6 +8,7 @@ export interface NewItem {
   category: string
   aisle: string
   store: string
+  price?: number | null
   quantity: string
 }
 
@@ -41,7 +42,7 @@ export function AddItemBar({
     if (!name) return
     const exact = results.find((r) => itemKey(r.name) === itemKey(name))
     if (exact) add(exact)
-    else add({ name, category: guessCategory(index, name), aisle: '', store: '' })
+    else add({ name, category: guessCategory(index, name), aisle: '', store: '', price: null })
   }
 
   const showResults = focused && results.length > 0

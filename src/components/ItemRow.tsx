@@ -1,4 +1,5 @@
 import { useRef, useState, type PointerEvent } from 'react'
+import { formatPrice } from '../lib/price'
 import type { Item } from '../types'
 
 const THRESHOLD = 90 // px of horizontal drag that commits a swipe
@@ -110,6 +111,7 @@ export function ItemRow({
               </span>
             )}
           </span>
+          {typeof item.price === 'number' && <span className="item-price">{formatPrice(item.price)}</span>}
         </button>
         <button className="icon-btn edit" onClick={onEdit} aria-label={`Edit ${item.name}`}>
           ⋯
