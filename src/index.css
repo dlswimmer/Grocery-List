@@ -222,3 +222,14 @@ input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: -1
 .aisle-prompt-recent { display: flex; gap: 6px; flex-wrap: wrap; }
 .aisle-prompt .row input { min-width: 0; }
 .toast.lifted { bottom: calc(200px + env(safe-area-inset-bottom)); }
+
+textarea {
+  width: 100%; padding: 0.5rem 0.75rem; border-radius: 10px; border: 1px solid var(--border);
+  background: var(--surface); color: var(--text); font: inherit; resize: vertical;
+}
+textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+.bulk-rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.bulk-row { display: flex !important; flex-direction: row !important; align-items: center; gap: 12px; padding: 6px 0; color: var(--text) !important; font-size: 1rem !important; }
+.bulk-row input { width: 22px; height: 22px; min-height: 0; flex-shrink: 0; accent-color: var(--accent); }
+.bulk-text { display: flex; flex-direction: column; min-width: 0; }
+.bulk-row.muted { opacity: 0.55; }

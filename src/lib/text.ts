@@ -1,13 +1,28 @@
-/** Normalized key for an item name, safe to use as a Firestore document id. */
+/**
+ * Normalized key for an item name, safe to use as a Firestore document id.
+ * Case, accents, extra spaces and plurals are ignored, so "Avocados",
+ * "avocado" and " AVOCADO " are the same item.
+ */
 export function itemKey(name: string): string {
   return name
     .trim()
     .toLowerCase()
     .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
+    .replace(/[\u0300-\u036f]/g, '')
     .replace(/[/\\.#$[\]]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .map(singular)
+    .join(' ')
+}
+
+/** Rough English singular. Only needs to be consistent, since it's used for matching. */
+export function singular(word: string): string {
+  if (word.length <= 3 || /(ss|us|is)$/.test(word)) return word
+  if (word.endsWith('ies')) return `${word.slice(0, -3)}y`
+  if (/(sses|xes|ches|shes|oes)$/.test(word)) return word.slice(0, -2)
+  if (word.endsWith('s')) return word.slice(0, -1)
+  return word
 }
 
 export function normalizeEmail(email: string): string {

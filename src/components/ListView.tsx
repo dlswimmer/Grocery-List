@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useItems, useLearned } from '../hooks/useFirestore'
+import { useWakeLock } from '../hooks/useWakeLock'
 import { addItem, clearChecked, deleteItem, setChecked, updateItem } from '../lib/db'
 import { groupItems, type GroupMode } from '../lib/group'
 import { estimateTotal, formatPrice } from '../lib/price'
@@ -8,6 +9,8 @@ import { itemKey, storeKey } from '../lib/text'
 import type { GroceryList, Item } from '../types'
 import { AddItemBar, type NewItem } from './AddItemBar'
 import { AislePrompt } from './AislePrompt'
+import { BulkAddSheet } from './BulkAddSheet'
+import type { Matched } from '../lib/ingredients'
 import { ConfirmButton } from './ConfirmButton'
 import { EditItemSheet } from './EditItemSheet'
 import { ItemRow } from './ItemRow'
@@ -53,10 +56,13 @@ export function ListView({
   const [pendingDelete, setPendingDelete] = useState<Set<string>>(new Set())
   // Item just checked off whose aisle at this store we don't know yet.
   const [askAisle, setAskAisle] = useState<string | null>(null)
+  const [bulkText, setBulkText] = useState<string | null>(null)
 
   // If the store was removed from the list, fall back to "Any store".
   const current = list.stores.some((s) => storeKey(s) === storeKey(store)) ? store : ''
   useEffect(() => write(`store:${list.id}`, current), [list.id, current])
+  // Picking a store means you're shopping: keep the screen on.
+  useWakeLock(Boolean(current))
 
   const index = useMemo(() => buildIndex(learned, current), [learned, current])
   const atStore = useMemo(() => {
@@ -156,6 +162,24 @@ export function ListView({
   }, [items, uid])
 
 
+  const addMany = (rows: Matched[]) => {
+    let added = 0
+    let back = 0
+    for (const r of rows) {
+      const existing = items.find((i) => itemKey(i.name) === itemKey(r.name))
+      if (existing && !existing.checked) continue
+      if (existing) {
+        setChecked(list.id, existing.id, false)
+        if (r.quantity) updateItem(list, current, existing, { quantity: r.quantity })
+        back++
+      } else {
+        addItem(list, { uid, name: userName }, current, { ...r })
+        added++
+      }
+    }
+    flash(`Added ${added} item${added === 1 ? '' : 's'}${back ? `, moved ${back} back from the cart` : ''}`)
+  }
+
   const onAdd = (n: NewItem) => {
     const existing = items.find((i) => itemKey(i.name) === itemKey(n.name))
     if (existing && !existing.checked) {
@@ -200,7 +224,7 @@ export function ListView({
 
   return (
     <>
-      <AddItemBar index={index} items={items} onAdd={onAdd} />
+      <AddItemBar index={index} items={items} onAdd={onAdd} onBulk={(t) => setBulkText(t)} />
       <StorePicker stores={list.stores} current={current} onPick={setStore} onAdd={onManageStores} />
       <Usuals
         items={usuals}
@@ -272,6 +296,16 @@ export function ListView({
           </div>
           {showCart && <ul className="items">{done.map((item) => row(withAisle(item), false))}</ul>}
         </section>
+      )}
+
+      {bulkText !== null && (
+        <BulkAddSheet
+          initialText={bulkText}
+          index={index}
+          onList={onListKeys}
+          onAdd={addMany}
+          onClose={() => setBulkText(null)}
+        />
       )}
 
       {askItem && current && (

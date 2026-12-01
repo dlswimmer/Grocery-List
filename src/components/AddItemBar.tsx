@@ -16,10 +16,13 @@ export function AddItemBar({
   index,
   items,
   onAdd,
+  onBulk,
 }: {
   index: Suggestion[]
   items: Item[]
   onAdd: (item: NewItem) => void
+  /** Open the several-items sheet, optionally with pasted text. */
+  onBulk: (text: string) => void
 }) {
   const [text, setText] = useState('')
   const [focused, setFocused] = useState(false)
@@ -61,6 +64,14 @@ export function AddItemBar({
           onChange={(e) => setText(e.target.value)}
           onFocus={() => setFocused(true)}
           onBlur={() => setTimeout(() => setFocused(false), 150)}
+          onPaste={(e) => {
+            const pasted = e.clipboardData.getData('text')
+            // More than one item pasted: open the review sheet instead of one long name.
+            if (/\n/.test(pasted.trim()) || pasted.split(/[,;]/).length > 2) {
+              e.preventDefault()
+              onBulk(pasted)
+            }
+          }}
           placeholder="Add an item (e.g. 2 milk)"
           aria-label="Add an item"
           autoComplete="off"
@@ -68,9 +79,15 @@ export function AddItemBar({
           autoCapitalize="sentences"
           enterKeyHint="done"
         />
-        <button className="btn primary" type="submit" disabled={!name} aria-label="Add">
-          Add
-        </button>
+        {name ? (
+          <button className="btn primary" type="submit" aria-label="Add">
+            Add
+          </button>
+        ) : (
+          <button className="btn" type="button" onClick={() => onBulk('')} aria-label="Add several items">
+            Paste list
+          </button>
+        )}
       </form>
       {showResults && (
         <ul className="suggestions" role="listbox">

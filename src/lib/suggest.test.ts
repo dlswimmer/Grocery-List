@@ -59,5 +59,13 @@ describe('parseEntry', () => {
 })
 
 describe('itemKey', () => {
-  it('is safe for Firestore ids', () => expect(itemKey(' Jalapeños / Peppers ')).toBe('jalapenos peppers'))
+  it('treats plurals and case as the same item', () => {
+    expect(itemKey('Avocados')).toBe(itemKey('avocado'))
+    expect(itemKey('Tomatoes')).toBe(itemKey('tomato'))
+    expect(itemKey('Strawberries')).toBe(itemKey('strawberry'))
+    expect(itemKey('Peaches')).toBe(itemKey('peach'))
+    expect(itemKey('Hummus')).toBe('hummus')
+    expect(itemKey('Swiss cheese')).toBe('swiss cheese')
+  })
+  it('is safe for Firestore ids', () => expect(itemKey(' Jalapeños / Peppers ')).toBe('jalapeno pepper'))
 })

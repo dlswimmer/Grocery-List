@@ -39,19 +39,21 @@ export function buildIndex(learned: LearnedItem[], store: string): Suggestion[] 
 
 /**
  * Rank suggestions for what's been typed: whole-name prefix first, then a word
- * prefix ("milk" → "Almond milk"), then anywhere. Within each tier the
+ * prefix ("milk" → "Almond milk"), then anywhere, then likely typos
+ * ("avacado" → "Avocados"). Within each tier the
  * index order (most-used learned items first) is kept.
  */
 export function suggest(index: Suggestion[], query: string, limit = 6): Suggestion[] {
   const q = itemKey(query)
   if (!q) return []
-  const tiers: Suggestion[][] = [[], [], []]
+  const tiers: Suggestion[][] = [[], [], [], []]
   for (const s of index) {
     const k = itemKey(s.name)
     if (k === q) tiers[0].unshift(s)
     else if (k.startsWith(q)) tiers[0].push(s)
     else if (k.split(' ').some((w) => w.startsWith(q))) tiers[1].push(s)
     else if (q.length >= 3 && k.includes(q)) tiers[2].push(s)
+    else if (q.length >= 4 && isTypo(q, k)) tiers[3].push(s)
   }
   return tiers.flat().slice(0, limit)
 }
@@ -71,4 +73,23 @@ export function guessCategory(index: Suggestion[], name: string): string {
     if (hit) return hit.category
   }
   return DEFAULT_CATEGORY
+}
+
+/** Close enough to be a typo of the whole name or one of its words. */
+function isTypo(q: string, key: string): boolean {
+  const max = q.length >= 7 ? 2 : 1
+  return [key, ...key.split(' ')].some((w) => Math.abs(w.length - q.length) <= max && distance(q, w) <= max)
+}
+
+/** Levenshtein edit distance. */
+export function distance(a: string, b: string): number {
+  let prev = Array.from({ length: b.length + 1 }, (_, i) => i)
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i]
+    for (let j = 1; j <= b.length; j++) {
+      cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1))
+    }
+    prev = cur
+  }
+  return prev[b.length]
 }
