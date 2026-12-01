@@ -1,0 +1,102 @@
+import { useMemo, useRef, useState } from 'react'
+import { guessCategory, suggest, type Suggestion } from '../lib/suggest'
+import { itemKey, parseEntry } from '../lib/text'
+import type { Item } from '../types'
+
+export interface NewItem {
+  name: string
+  category: string
+  aisle: string
+  quantity: string
+}
+
+export function AddItemBar({
+  index,
+  items,
+  onAdd,
+}: {
+  index: Suggestion[]
+  items: Item[]
+  onAdd: (item: NewItem) => void
+}) {
+  const [text, setText] = useState('')
+  const [focused, setFocused] = useState(false)
+  const inputRef = useRef<HTMLInputElement>(null)
+  const { quantity, name } = parseEntry(text)
+
+  const onList = useMemo(
+    () => new Set(items.filter((i) => !i.checked).map((i) => itemKey(i.name))),
+    [items],
+  )
+  const results = useMemo(() => suggest(index, name, 6), [index, name])
+
+  const add = (s: { name: string; category: string; aisle: string }) => {
+    onAdd({ ...s, quantity })
+    setText('')
+    inputRef.current?.focus()
+  }
+
+  const submit = () => {
+    if (!name) return
+    const exact = results.find((r) => itemKey(r.name) === itemKey(name))
+    if (exact) add(exact)
+    else add({ name, category: guessCategory(index, name), aisle: '' })
+  }
+
+  const showResults = focused && results.length > 0
+
+  return (
+    <div className="add-bar">
+      <form
+        onSubmit={(e) => {
+          e.preventDefault()
+          submit()
+        }}
+      >
+        <input
+          ref={inputRef}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          onFocus={() => setFocused(true)}
+          onBlur={() => setTimeout(() => setFocused(false), 150)}
+          placeholder="Add an item (e.g. 2 milk)"
+          aria-label="Add an item"
+          autoComplete="off"
+          autoCorrect="off"
+          autoCapitalize="sentences"
+          enterKeyHint="done"
+        />
+        <button className="btn primary" type="submit" disabled={!name} aria-label="Add">
+          Add
+        </button>
+      </form>
+      {showResults && (
+        <ul className="suggestions" role="listbox">
+          {results.map((s) => {
+            const already = onList.has(itemKey(s.name))
+            return (
+              <li key={s.name}>
+                <button
+                  type="button"
+                  className="suggestion"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => add(s)}
+                >
+                  <span className="s-name">
+                    {quantity && <span className="qty">{quantity}</span>}
+                    {s.name}
+                    {already && <span className="tag">on list</span>}
+                  </span>
+                  <span className="s-meta">
+                    {s.category}
+                    {s.aisle && ` · Aisle ${s.aisle}`}
+                  </span>
+                </button>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+    </div>
+  )
+}

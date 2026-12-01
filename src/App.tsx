@@ -1,0 +1,125 @@
+import { useEffect, useState } from 'react'
+import type { User } from 'firebase/auth'
+import { firebaseConfigured } from './firebase'
+import { useAuth } from './hooks/useAuth'
+import { useLists } from './hooks/useFirestore'
+import { createList } from './lib/db'
+import { ListMenu } from './components/ListMenu'
+import { ListSettings } from './components/ListSettings'
+import { ListView } from './components/ListView'
+import { SignIn } from './components/SignIn'
+
+const LAST_LIST = 'lastListId'
+
+function readLast() {
+  try {
+    return localStorage.getItem(LAST_LIST)
+  } catch {
+    return null
+  }
+}
+
+export default function App() {
+  const { user, loading } = useAuth()
+  if (!firebaseConfigured) return <NotConfigured />
+  if (loading) return <main className="center-screen muted">Loading…</main>
+  if (!user) return <SignIn />
+  return <Lists user={user} />
+}
+
+function Lists({ user }: { user: User }) {
+  const { lists, error } = useLists(user.email)
+  const [currentId, setCurrentId] = useState<string | null>(readLast)
+  const [menuOpen, setMenuOpen] = useState(false)
+  const [settingsOpen, setSettingsOpen] = useState(false)
+
+  const current = lists?.find((l) => l.id === currentId) ?? lists?.[0] ?? null
+
+  useEffect(() => {
+    if (!current) return
+    try {
+      localStorage.setItem(LAST_LIST, current.id)
+    } catch {
+      /* private mode */
+    }
+  }, [current])
+
+  const create = async (name: string, store: string) => {
+    const id = await createList(name, store, user.uid, user.email ?? '')
+    setCurrentId(id)
+  }
+
+  if (error) return <main className="center-screen error">{error}</main>
+  if (!lists) return <main className="center-screen muted">Loading your lists…</main>
+  if (!current) return <FirstList onCreate={create} />
+
+  return (
+    <div className="app">
+      <header className="topbar">
+        <button className="list-title" onClick={() => setMenuOpen(true)} aria-label="Switch list">
+          <span>{current.name}</span>
+          <span aria-hidden>▾</span>
+        </button>
+        <button className="icon-btn" onClick={() => setSettingsOpen(true)} aria-label="List settings and sharing">
+          {current.memberEmails.length > 1 ? '👥' : '⚙︎'}
+        </button>
+      </header>
+      <main className="content">
+        <ListView key={current.id} list={current} uid={user.uid} />
+      </main>
+      {menuOpen && (
+        <ListMenu
+          lists={lists}
+          currentId={current.id}
+          onSelect={setCurrentId}
+          onCreate={create}
+          onClose={() => setMenuOpen(false)}
+        />
+      )}
+      {settingsOpen && (
+        <ListSettings
+          list={current}
+          uid={user.uid}
+          email={user.email ?? ''}
+          onClose={() => setSettingsOpen(false)}
+        />
+      )}
+    </div>
+  )
+}
+
+function FirstList({ onCreate }: { onCreate: (name: string, store: string) => void }) {
+  const [name, setName] = useState('Groceries')
+  return (
+    <main className="center-screen">
+      <h1>Start your first list</h1>
+      <p className="muted">
+        Or ask whoever made your shared list to add your Google email in its settings.
+      </p>
+      <form
+        className="row"
+        onSubmit={(e) => {
+          e.preventDefault()
+          onCreate(name, '')
+        }}
+      >
+        <input value={name} onChange={(e) => setName(e.target.value)} aria-label="List name" />
+        <button className="btn primary" type="submit">
+          Create
+        </button>
+      </form>
+    </main>
+  )
+}
+
+function NotConfigured() {
+  return (
+    <main className="center-screen">
+      <h1>Firebase isn't configured</h1>
+      <p className="muted">
+        Copy <code>.env.example</code> to <code>.env.local</code>, fill in your Firebase web app
+        config, and restart. See the README for the full setup.
+      </p>
+    </main>
+  )
+}

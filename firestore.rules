@@ -1,0 +1,70 @@
+rules_version = '2';
+
+// Access model: a list is visible to the Google accounts whose emails are in
+// its memberEmails array. Items and learned autocomplete entries live under the
+// list and inherit its membership.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null
+        && request.auth.token.email is string
+        && request.auth.token.email_verified == true;
+    }
+
+    function myEmail() {
+      return request.auth.token.email.lower();
+    }
+
+    function isMemberOf(list) {
+      return signedIn() && myEmail() in list.memberEmails;
+    }
+
+    function memberOfList(listId) {
+      return isMemberOf(get(/databases/$(database)/documents/lists/$(listId)).data);
+    }
+
+    function validList(data) {
+      return data.keys().hasOnly(['name', 'store', 'ownerId', 'memberEmails', 'createdAt'])
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 100
+        && data.store is string && data.store.size() <= 100
+        && data.memberEmails is list && data.memberEmails.size() >= 1 && data.memberEmails.size() <= 20;
+    }
+
+    match /lists/{listId} {
+      allow read: if isMemberOf(resource.data);
+
+      allow create: if signedIn()
+        && validList(request.resource.data)
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.memberEmails == [myEmail()];
+
+      // Any member can rename, change the store, or share with someone new.
+      // Only the owner can remove other people; anyone can remove themselves.
+      allow update: if isMemberOf(resource.data)
+        && validList(request.resource.data)
+        && request.resource.data.ownerId == resource.data.ownerId
+        && (
+          request.resource.data.memberEmails.hasAll(resource.data.memberEmails)
+          || resource.data.ownerId == request.auth.uid
+          || request.resource.data.memberEmails.toSet()
+               == resource.data.memberEmails.removeAll([myEmail()]).toSet()
+        );
+
+      allow delete: if signedIn() && resource.data.ownerId == request.auth.uid;
+
+      match /items/{itemId} {
+        allow read, delete: if memberOfList(listId);
+        allow create, update: if memberOfList(listId)
+          && request.resource.data.name is string
+          && request.resource.data.name.size() > 0
+          && request.resource.data.name.size() <= 200;
+      }
+
+      // What this list has learned about items (category, aisle per store) for autocomplete.
+      match /catalog/{key} {
+        allow read, write: if memberOfList(listId);
+      }
+    }
+  }
+}

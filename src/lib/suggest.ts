@@ -1,0 +1,67 @@
+import { BUILT_IN_CATALOG } from '../data/catalog'
+import { DEFAULT_CATEGORY } from '../data/categories'
+import type { LearnedItem } from '../types'
+import { itemKey, storeKey } from './text'
+
+export interface Suggestion {
+  name: string
+  category: string
+  aisle: string
+  learned: boolean
+}
+
+/** Combine the built-in catalog with what this list has learned. Learned entries win. */
+export function buildIndex(learned: LearnedItem[], store: string): Suggestion[] {
+  const byKey = new Map<string, Suggestion & { score: number }>()
+  for (const item of BUILT_IN_CATALOG) {
+    byKey.set(itemKey(item.name), { ...item, aisle: '', learned: false, score: 0 })
+  }
+  for (const l of learned) {
+    byKey.set(l.key, {
+      name: l.name,
+      category: l.category || DEFAULT_CATEGORY,
+      aisle: l.aisles?.[storeKey(store)] ?? '',
+      learned: true,
+      score: l.useCount ?? 1,
+    })
+  }
+  return [...byKey.values()]
+    .sort((a, b) => b.score - a.score || a.name.localeCompare(b.name))
+    .map(({ score: _score, ...s }) => s)
+}
+
+/**
+ * Rank suggestions for what's been typed: whole-name prefix first, then a word
+ * prefix ("milk" → "Almond milk"), then anywhere. Within each tier the
+ * index order (most-used learned items first) is kept.
+ */
+export function suggest(index: Suggestion[], query: string, limit = 6): Suggestion[] {
+  const q = itemKey(query)
+  if (!q) return []
+  const tiers: Suggestion[][] = [[], [], []]
+  for (const s of index) {
+    const k = itemKey(s.name)
+    if (k === q) tiers[0].unshift(s)
+    else if (k.startsWith(q)) tiers[0].push(s)
+    else if (k.split(' ').some((w) => w.startsWith(q))) tiers[1].push(s)
+    else if (q.length >= 3 && k.includes(q)) tiers[2].push(s)
+  }
+  return tiers.flat().slice(0, limit)
+}
+
+/** Best guess at a category for a name nobody has entered before. */
+export function guessCategory(index: Suggestion[], name: string): string {
+  const exact = index.find((s) => itemKey(s.name) === itemKey(name))
+  if (exact) return exact.category
+  // Match on the last word ("organic baby spinach" → "Spinach").
+  const words = itemKey(name).split(' ')
+  for (let i = words.length - 1; i >= 0; i--) {
+    const w = words[i].replace(/s$/, '')
+    const hit = index.find((s) => {
+      const k = itemKey(s.name)
+      return k === w || k === `${w}s` || k.endsWith(` ${w}`) || k.endsWith(` ${w}s`)
+    })
+    if (hit) return hit.category
+  }
+  return DEFAULT_CATEGORY
+}
