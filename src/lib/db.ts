@@ -97,7 +97,12 @@ function learn(listId: string, atStore: string, item: ItemFacts, countUse: boole
   )
 }
 
-export function addItem(list: GroceryList, uid: string, atStore: string, item: ItemFacts & { quantity: string }) {
+export function addItem(
+  list: GroceryList,
+  user: { uid: string; name: string },
+  atStore: string,
+  item: ItemFacts & { quantity: string },
+) {
   const data: Omit<Item, 'id'> = {
     name: item.name.trim(),
     category: item.category,
@@ -106,7 +111,8 @@ export function addItem(list: GroceryList, uid: string, atStore: string, item: I
     quantity: item.quantity.trim(),
     note: '',
     checked: false,
-    addedBy: uid,
+    addedBy: user.uid,
+    addedByName: user.name,
     price: null,
     barcode: null,
   }

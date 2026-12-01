@@ -6,6 +6,8 @@ import type { GroceryList, Item, LearnedItem } from '../types'
 
 export const DEMO_UID = 'demo-you'
 export const DEMO_EMAIL = 'you@example.com'
+const PARTNER_UID = 'demo-partner'
+const PARTNER_NAME = 'David'
 
 interface State {
   lists: GroceryList[]
@@ -13,13 +15,16 @@ interface State {
   catalog: Record<string, Record<string, LearnedItem>>
 }
 
-const KEY = 'grocery-demo-v2'
+const KEY = 'grocery-demo-v3'
 const id = () => Math.random().toString(36).slice(2, 10)
 
 function seed(): State {
   const listId = 'demo-groceries'
+  let n = 0
   const mk = (name: string, category: string, store = '', quantity = '', note = ''): Item => ({
-    id: id(), name, category, store, aisle: '', quantity, note, checked: false, addedBy: 'demo-partner',
+    id: id(), name, category, store, aisle: '', quantity, note, checked: false,
+    // Alternate who added what, so the "from David" labels show up.
+    ...(n++ % 2 ? { addedBy: DEMO_UID, addedByName: 'You' } : { addedBy: PARTNER_UID, addedByName: PARTNER_NAME }),
     price: null, barcode: null,
   })
   const items = [
@@ -45,6 +50,11 @@ function seed(): State {
     ['greek yogurt', 'Greek yogurt', 'Dairy & Eggs', '', { costco: '12', 'king soopers': '14' }, 5],
     ['tortilla chips', 'Tortilla chips', 'Snacks', '', { costco: '9', walmart: 'A6' }, 4],
     ['birthday card', 'Birthday card', 'Other', 'Walmart', { walmart: 'Front' }, 1],
+    ['butter', 'Butter', 'Dairy & Eggs', '', { costco: '12', walmart: 'A20', 'king soopers': '14' }, 6],
+    ['strawberries', 'Strawberries', 'Produce', '', { costco: '1', 'king soopers': '1' }, 5],
+    ['olive oil', 'Olive oil', 'Condiments & Sauces', '', { costco: '9', 'king soopers': '8' }, 3],
+    ['dish soap', 'Dish soap', 'Household & Cleaning', '', { costco: '20', walmart: 'B4' }, 3],
+    ['ice cream', 'Ice cream', 'Frozen', '', { costco: '15', walmart: 'F2', 'king soopers': '18' }, 4],
   ] as const) {
     learned[key] = { key, name, category, store, aisles: { ...aisles }, useCount: count }
   }
@@ -52,7 +62,7 @@ function seed(): State {
     lists: [
       {
         id: listId, name: 'Groceries', stores: ['Costco', 'Walmart', 'King Soopers'], ownerId: DEMO_UID,
-        memberEmails: [DEMO_EMAIL, 'partner@example.com'],
+        memberEmails: [DEMO_EMAIL, 'david@example.com'],
       },
     ],
     items: { [listId]: items },
@@ -107,3 +117,25 @@ export function reset() {
 }
 
 export const newId = id
+
+/**
+ * Pretend David adds something from his phone a few seconds after the demo
+ * opens, to show what live sync feels like. The real app does this for real.
+ */
+function simulatePartner() {
+  const listId = 'demo-groceries'
+  const add = (name: string, category: string) => {
+    const items = state.items[listId]
+    if (!items || items.some((i) => i.name === name && !i.checked)) return
+    update((s) => {
+      s.items[listId] = (s.items[listId] ?? []).filter((i) => i.name !== name)
+      s.items[listId].push({
+        id: id(), name, category, store: '', aisle: '', quantity: '', note: '', checked: false,
+        addedBy: PARTNER_UID, addedByName: PARTNER_NAME, price: null, barcode: null,
+      })
+    })
+  }
+  setTimeout(() => add('Ice cream', 'Frozen'), 9000)
+  setTimeout(() => add('Limes', 'Produce'), 40000)
+}
+if (typeof window !== 'undefined') simulatePartner()

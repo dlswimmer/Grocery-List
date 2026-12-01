@@ -132,7 +132,13 @@ input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: -1
   margin: 0 0 4px 4px;
 }
 .items { list-style: none; margin: 0; padding: 0; background: var(--surface); border-radius: 12px; border: 1px solid var(--border); overflow: hidden; }
-.item { display: flex; align-items: stretch; border-top: 1px solid var(--border); }
+.item { position: relative; border-top: 1px solid var(--border); overflow: hidden; }
+.item-slide { display: flex; align-items: stretch; background: var(--surface); position: relative; transition: transform 0.18s ease; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.swipe-bg { position: absolute; inset: 0; display: flex; align-items: center; padding: 0 20px; font-weight: 600; color: var(--surface); }
+.swipe-bg.right { background: var(--accent); justify-content: flex-start; }
+.swipe-bg.left { background: var(--danger); justify-content: flex-end; }
+.swipe-bg:not(.ready) { opacity: 0.55; }
+@media (prefers-reduced-motion: reduce) { .item-slide { transition: none; } }
 .item:first-child { border-top: none; }
 .item-main {
   flex: 1; display: flex; align-items: center; gap: 12px; background: none; border: none;
@@ -192,3 +198,14 @@ input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: -1
 }
 .chip.on { background: var(--accent); color: var(--accent-text); border-color: transparent; font-weight: 600; }
 .chip.add { color: var(--accent); border-style: dashed; }
+
+.usuals { display: flex; align-items: center; gap: 8px; margin: 0 0 4px; }
+.usuals-label { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); flex-shrink: 0; }
+.usuals-row { display: flex; gap: 6px; overflow-x: auto; padding: 2px 0 4px; scrollbar-width: none; min-width: 0; }
+.usuals-row::-webkit-scrollbar { display: none; }
+.chip.usual { background: var(--accent-soft); color: var(--accent); border-color: transparent; font-size: 0.85rem; min-height: 34px; }
+
+.demo-welcome { margin: 4px 12px 0; padding: 12px 14px; border-radius: 12px; background: var(--accent-soft); display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.demo-welcome strong { color: var(--accent); }
+.demo-welcome ul { margin: 0; padding-left: 1.1rem; font-size: 0.9rem; display: flex; flex-direction: column; gap: 3px; }
+.link.small { font-size: inherit; padding: 0; }

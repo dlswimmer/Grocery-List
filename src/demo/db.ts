@@ -78,11 +78,11 @@ function learn(listId: string, atStore: string, item: ItemFacts, countUse: boole
   })
 }
 
-export function addItem(list: GroceryList, uid: string, atStore: string, item: ItemFacts & { quantity: string }) {
+export function addItem(list: GroceryList, user: { uid: string; name: string }, atStore: string, item: ItemFacts & { quantity: string }) {
   update((s) => {
     ;(s.items[list.id] ??= []).push({
       id: newId(), name: item.name.trim(), category: item.category, store: item.store.trim(),
-      aisle: item.aisle.trim(), quantity: item.quantity.trim(), note: '', checked: false, addedBy: uid,
+      aisle: item.aisle.trim(), quantity: item.quantity.trim(), note: '', checked: false, addedBy: user.uid, addedByName: user.name,
       price: null, barcode: null,
     })
   })

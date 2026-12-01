@@ -28,6 +28,8 @@ export interface Item {
   note: string
   checked: boolean
   addedBy: string
+  /** First name of whoever added it, shown to the other members. */
+  addedByName?: string
   createdAt?: Timestamp
   checkedAt?: Timestamp | null
   // Reserved for later features; not used by the UI yet.

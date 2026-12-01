@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useItems, useLearned } from '../hooks/useFirestore'
 import { addItem, clearChecked, deleteItem, setChecked, updateItem } from '../lib/db'
 import { groupItems, type GroupMode } from '../lib/group'
@@ -10,6 +10,7 @@ import { ConfirmButton } from './ConfirmButton'
 import { EditItemSheet } from './EditItemSheet'
 import { ItemRow } from './ItemRow'
 import { StorePicker } from './StorePicker'
+import { Usuals } from './Usuals'
 
 function read(key: string): string | null {
   try {
@@ -29,10 +30,12 @@ function write(key: string, value: string) {
 export function ListView({
   list,
   uid,
+  userName,
   onManageStores,
 }: {
   list: GroceryList
   uid: string
+  userName: string
   onManageStores: () => void
 }) {
   const items = useItems(list.id)
@@ -43,7 +46,9 @@ export function ListView({
   const [editing, setEditing] = useState<string | null>(null)
   const [showCart, setShowCart] = useState(false)
   const [showOther, setShowOther] = useState(false)
-  const [toast, setToast] = useState<{ text: string; itemName?: string } | null>(null)
+  const [toast, setToast] = useState<{ text: string; action?: { label: string; run: () => void } } | null>(null)
+  // Deletes wait a few seconds so they can be undone.
+  const [pendingDelete, setPendingDelete] = useState<Set<string>>(new Set())
 
   // If the store was removed from the list, fall back to "Any store".
   const current = list.stores.some((s) => storeKey(s) === storeKey(store)) ? store : ''
@@ -63,17 +68,63 @@ export function ListView({
   const withAisle = (i: Item): Item => ({ ...i, aisle: aisles.get(itemKey(i.name)) ?? '' })
   const here = (i: Item) => !current || !i.store || storeKey(i.store) === storeKey(current)
 
-  const open = items.filter((i) => !i.checked)
+  const live = items.filter((i) => !pendingDelete.has(i.id))
+  const open = live.filter((i) => !i.checked)
   const visible = open.filter(here).map(withAisle)
   const elsewhere = open.filter((i) => !here(i))
-  const done = items.filter((i) => i.checked)
+  const done = live.filter((i) => i.checked)
   const groups = useMemo(() => groupItems(visible, current ? mode : 'category'), [visible, mode, current])
   const editingItem = items.find((i) => i.id === editing)
 
-  const flash = (text: string, itemName?: string) => {
-    setToast({ text, itemName })
-    window.setTimeout(() => setToast((t) => (t?.text === text ? null : t)), 3500)
+  const flash = (text: string, action?: { label: string; run: () => void }) => {
+    setToast({ text, action })
+    window.setTimeout(() => setToast((t) => (t?.text === text ? null : t)), 4000)
   }
+
+  const remove = (item: Item) => {
+    setPendingDelete((s) => new Set(s).add(item.id))
+    const timer = window.setTimeout(() => deleteItem(list.id, item.id), 4000)
+    flash(`Deleted ${item.name}`, {
+      label: 'Undo',
+      run: () => {
+        clearTimeout(timer)
+        setPendingDelete((s) => {
+          const next = new Set(s)
+          next.delete(item.id)
+          return next
+        })
+        setToast(null)
+      },
+    })
+  }
+
+  const onListKeys = useMemo(() => new Set(open.map((i) => itemKey(i.name))), [open])
+  const usuals = useMemo(
+    () =>
+      learned
+        .filter((l) => (l.useCount ?? 0) >= 2 && !onListKeys.has(l.key))
+        .filter((l) => !current || !l.store || storeKey(l.store) === storeKey(current))
+        .sort((a, b) => (b.useCount ?? 0) - (a.useCount ?? 0))
+        .slice(0, 12),
+    [learned, onListKeys, current],
+  )
+
+  // Let people know when someone else adds something while they're looking.
+  const seen = useRef<Set<string> | null>(null)
+  useEffect(() => {
+    if (seen.current === null) {
+      if (items.length) seen.current = new Set(items.map((i) => i.id))
+      return
+    }
+    const fresh = items.filter((i) => !seen.current!.has(i.id))
+    fresh.forEach((i) => seen.current!.add(i.id))
+    const theirs = fresh.filter((i) => i.addedBy !== uid)
+    if (theirs.length) {
+      const who = theirs[0].addedByName || 'Someone'
+      flash(theirs.length === 1 ? `${who} just added ${theirs[0].name}` : `${who} just added ${theirs.length} items`)
+    }
+  }, [items, uid])
+
 
   const onAdd = (n: NewItem) => {
     const existing = items.find((i) => itemKey(i.name) === itemKey(n.name))
@@ -88,9 +139,9 @@ export function ListView({
       flash(`Moved ${existing.name} back to the list`)
       return
     }
-    addItem(list, uid, current, n)
+    addItem(list, { uid, name: userName }, current, n)
     const where = [n.aisle ? `aisle ${n.aisle}` : n.category, n.store && `${n.store} only`].filter(Boolean).join(', ')
-    flash(`Added ${n.name} to ${where}`, n.name)
+    flash(`Added ${n.name} to ${where}`, { label: 'Change', run: () => editByName(n.name) })
   }
 
   const changeMode = (m: GroupMode) => {
@@ -110,8 +161,10 @@ export function ListView({
       item={item}
       showAisle={showAisle}
       showStore={!current || storeKey(item.store) !== storeKey(current)}
+      addedBy={item.addedBy !== uid ? item.addedByName : undefined}
       onToggle={() => setChecked(list.id, item.id, !item.checked)}
       onEdit={() => setEditing(item.id)}
+      onDelete={() => remove(item)}
     />
   )
 
@@ -119,6 +172,18 @@ export function ListView({
     <>
       <AddItemBar index={index} items={items} onAdd={onAdd} />
       <StorePicker stores={list.stores} current={current} onPick={setStore} onAdd={onManageStores} />
+      <Usuals
+        items={usuals}
+        onAdd={(u) =>
+          onAdd({
+            name: u.name,
+            category: u.category,
+            store: u.store ?? '',
+            aisle: current ? (u.aisles?.[storeKey(current)] ?? '') : '',
+            quantity: '',
+          })
+        }
+      />
 
       <div className="toolbar">
         <span className="muted small">
@@ -179,9 +244,9 @@ export function ListView({
       {toast && (
         <div className="toast" role="status">
           <span>{toast.text}</span>
-          {toast.itemName && (
-            <button className="link" onClick={() => editByName(toast.itemName!)}>
-              Change
+          {toast.action && (
+            <button className="link" onClick={toast.action.run}>
+              {toast.action.label}
             </button>
           )}
         </div>
@@ -193,7 +258,7 @@ export function ListView({
           stores={list.stores}
           currentStore={current}
           onSave={(changes) => updateItem(list, current, editingItem, changes)}
-          onDelete={() => deleteItem(list.id, editingItem.id)}
+          onDelete={() => remove(editingItem)}
           onClose={() => setEditing(null)}
         />
       )}

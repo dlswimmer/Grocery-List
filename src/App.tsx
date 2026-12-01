@@ -64,13 +64,15 @@ function Lists({ user }: { user: User }) {
           {current.memberEmails.length > 1 ? '👥' : '⚙︎'}
         </button>
       </header>
-      {isDemo && (
-        <p className="demo-banner">
-          Demo: no sign-in or syncing. Changes are saved only in this browser.
-        </p>
-      )}
+      {isDemo && <DemoWelcome />}
       <main className="content">
-        <ListView key={current.id} list={current} uid={user.uid} onManageStores={() => setSettingsOpen(true)} />
+        <ListView
+          key={current.id}
+          list={current}
+          uid={user.uid}
+          userName={(user.displayName ?? user.email ?? '').split(/[\s@]/)[0]}
+          onManageStores={() => setSettingsOpen(true)}
+        />
       </main>
       {menuOpen && (
         <ListMenu
@@ -127,4 +129,50 @@ function NotConfigured() {
       </p>
     </main>
   )
+}
+
+function DemoWelcome() {
+  const [open, setOpen] = useState(() => localStorageGet('demoWelcomeClosed') !== '1')
+  if (!open) {
+    return (
+      <p className="demo-banner">
+        Demo: David's phone is simulated, and changes stay in this browser.{' '}
+        <button className="link small" onClick={() => setOpen(true)}>
+          Tips
+        </button>
+      </p>
+    )
+  }
+  return (
+    <div className="demo-welcome">
+      <strong>Our grocery list, on both phones</strong>
+      <ul>
+        <li>Tap the store you're at, and the list sorts itself by that store's aisles.</li>
+        <li>Tap or swipe right to check something off. Swipe left to delete.</li>
+        <li>Type "2 milk", or tap a Usual to re-add it in one tap.</li>
+        <li>What one of us adds shows up on the other's phone right away. Watch for David adding something.</li>
+      </ul>
+      <button
+        className="btn small"
+        onClick={() => {
+          setOpen(false)
+          try {
+            localStorage.setItem('demoWelcomeClosed', '1')
+          } catch {
+            /* ignore */
+          }
+        }}
+      >
+        Got it
+      </button>
+    </div>
+  )
+}
+
+function localStorageGet(key: string) {
+  try {
+    return localStorage.getItem(key)
+  } catch {
+    return null
+  }
 }
