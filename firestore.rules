@@ -33,6 +33,15 @@ service cloud.firestore {
         && data.memberEmails is list && data.memberEmails.size() >= 1 && data.memberEmails.size() <= 20;
     }
 
+    // A device's notification token. Only the server (Functions) reads these.
+    match /pushTokens/{token} {
+      allow create, update: if signedIn()
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.email == myEmail()
+        && (resource == null || resource.data.uid == request.auth.uid);
+      allow delete: if signedIn() && resource.data.uid == request.auth.uid;
+    }
+
     match /lists/{listId} {
       allow read: if isMemberOf(resource.data);
 

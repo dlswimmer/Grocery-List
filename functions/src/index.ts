@@ -1,7 +1,12 @@
 import { HttpsError, onCall } from 'firebase-functions/https'
 import { defineSecret, defineString } from 'firebase-functions/params'
 import { setGlobalOptions } from 'firebase-functions'
+import { initializeApp } from 'firebase-admin/app'
+import { getFirestore } from 'firebase-admin/firestore'
 import { findStores, lookupAisle, token } from './kroger.js'
+import { firstName, headingOutMessage, notifyMembers } from './push.js'
+
+initializeApp()
 
 setGlobalOptions({ region: 'us-central1', maxInstances: 2 })
 
@@ -39,4 +44,19 @@ export const krogerAisle = onCall({ secrets: [KROGER_CLIENT_SECRET] }, async (re
   const term = String(req.data?.term ?? '').trim().slice(0, 100)
   if (!/^\w{1,20}$/.test(locationId) || !term) throw new HttpsError('invalid-argument', 'Missing store or item.')
   return { result: await lookupAisle(await krogerToken(), locationId, term) }
+})
+
+/** "I'm heading to Costco": notify the list's other members. */
+export const headingOut = onCall(async (req) => {
+  requireUser(req.auth)
+  const me = req.auth!.token.email!.toLowerCase()
+  const listId = String(req.data?.listId ?? '')
+  const store = String(req.data?.store ?? '').slice(0, 100)
+  if (!/^[\w-]{1,40}$/.test(listId)) throw new HttpsError('invalid-argument', 'Missing list.')
+  const snap = await getFirestore().collection('lists').doc(listId).get()
+  const list = snap.data() as { name?: string; memberEmails?: string[] } | undefined
+  if (!list?.memberEmails?.includes(me)) throw new HttpsError('permission-denied', "You're not on that list.")
+  const others = list.memberEmails.filter((e) => e !== me)
+  const who = firstName(req.auth!.token.name as string | undefined, me)
+  return notifyMembers(others, headingOutMessage(who, store, list.name ?? 'the list'))
 })

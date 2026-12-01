@@ -12,6 +12,7 @@ import {
   updateItem,
 } from '../lib/db'
 import { krogerAisle } from '../lib/server'
+import { sendHeadingOut } from '../lib/push'
 import { groupItems, type GroupMode } from '../lib/group'
 import { estimateTotal, formatPrice } from '../lib/price'
 import { buildIndex } from '../lib/suggest'
@@ -72,6 +73,8 @@ export function ListView({
   const [bulkText, setBulkText] = useState<string | null>(null)
   const [arranging, setArranging] = useState(false)
   const [showHistory, setShowHistory] = useState(false)
+  // Stores this phone already sent "heading to" for, so it's one tap per trip.
+  const [toldFor, setToldFor] = useState<string | null>(null)
 
   // If the store was removed from the list, fall back to "Any store".
   const current = list.stores.some((s) => storeKey(s) === storeKey(store)) ? store : ''
@@ -321,6 +324,31 @@ export function ListView({
           </div>
         )}
       </div>
+
+      {current && list.memberEmails.length > 1 && toldFor !== storeKey(current) && (
+        <p className="heading-out">
+          <button
+            className="link small"
+            onClick={() => {
+              setToldFor(storeKey(current))
+              sendHeadingOut(list.id, current).then(
+                (n) =>
+                  flash(
+                    n
+                      ? `Sent! ${n === 1 ? 'They' : 'Everyone'}'ll know you're heading to ${current}.`
+                      : "Nobody on this list has notifications turned on yet (List settings → Notifications).",
+                  ),
+                (e: Error) => {
+                  setToldFor(null)
+                  flash(e.message.replace(/\s*\[\d+\]$/, '') || "Couldn't send that. Try again.")
+                },
+              )
+            }}
+          >
+            🔔 Heading to {current}? Let the others know
+          </button>
+        </p>
+      )}
 
       {visible.length === 0 && (
         <p className="empty muted">

@@ -126,3 +126,21 @@ describe('items and catalog', () => {
     await assertFails(setDoc(doc(as(WIFE), 'lists/home/items/blank'), { name: '' }))
   })
 })
+
+describe('push tokens', () => {
+  const mine = (u) => ({ uid: u.uid, email: u.email, updatedAt: 1 })
+  it('you can save and remove your own device token, but nobody can read tokens', async () => {
+    await assertSucceeds(setDoc(doc(as(WIFE), 'pushTokens/t1'), mine(WIFE)))
+    await assertSucceeds(setDoc(doc(as(WIFE), 'pushTokens/t1'), mine(WIFE)))
+    await assertFails(getDoc(doc(as(WIFE), 'pushTokens/t1')))
+    await assertFails(getDocs(collection(as(WIFE), 'pushTokens')))
+    await assertSucceeds(deleteDoc(doc(as(WIFE), 'pushTokens/t1')))
+  })
+  it("you can't save a token as someone else or take over theirs", async () => {
+    await assertFails(setDoc(doc(as(STRANGER), 'pushTokens/t2'), { ...mine(STRANGER), email: WIFE.email }))
+    await assertFails(setDoc(doc(as(STRANGER), 'pushTokens/t2'), { ...mine(STRANGER), uid: WIFE.uid }))
+    await assertSucceeds(setDoc(doc(as(WIFE), 'pushTokens/t3'), mine(WIFE)))
+    await assertFails(setDoc(doc(as(STRANGER), 'pushTokens/t3'), mine(STRANGER)))
+    await assertFails(deleteDoc(doc(as(STRANGER), 'pushTokens/t3')))
+  })
+})

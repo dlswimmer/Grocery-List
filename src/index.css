@@ -257,3 +257,7 @@ textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
 .kroger-search { display: flex; flex-direction: column; gap: 6px; width: 100%; margin-top: 4px; }
 .kroger-results { list-style: none; margin: 0; padding: 0; }
 .kroger-link { text-align: left; }
+
+.heading-out { margin: 4px 0 8px; }
+.notify .switch-row { display: flex; align-items: center; gap: 10px; flex-direction: row; }
+.notify .switch-row input { width: 20px; height: 20px; }

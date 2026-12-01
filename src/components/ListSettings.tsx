@@ -4,6 +4,7 @@ import { normalizeEmail } from '../lib/text'
 import type { GroceryList } from '../types'
 import { ConfirmButton } from './ConfirmButton'
 import { KrogerLink } from './KrogerLink'
+import { NotificationToggle } from './NotificationToggle'
 import { serverAvailable } from '../lib/server'
 import { Sheet } from './Sheet'
 
@@ -144,6 +145,9 @@ export function ListSettings({
           They'll see this list as soon as they sign in with that Google account.
         </p>
         {error && <p className="error">{error}</p>}
+
+        <h3>Notifications</h3>
+        <NotificationToggle />
 
         <div className="actions">
           {isOwner ? (
