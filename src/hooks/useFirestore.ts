@@ -21,7 +21,7 @@ export function useLists(email: string | null) {
     return onSnapshot(
       q,
       (snap) => {
-        const docs = snap.docs.map((d) => ({ id: d.id, store: '', ...d.data() }) as GroceryList)
+        const docs = snap.docs.map((d) => ({ id: d.id, stores: [] as string[], ...d.data() }) as GroceryList)
         docs.sort((a, b) => a.name.localeCompare(b.name))
         setLists(docs)
       },
@@ -69,7 +69,7 @@ export function useItems(listId: string | null) {
     setItems([])
     if (!listId) return
     return listen(query(itemsCol(listId), orderBy('name')), (snap) =>
-      setItems(snap.docs.map((d) => ({ id: d.id, ...d.data() }) as Item)),
+      setItems(snap.docs.map((d) => ({ id: d.id, store: '', aisle: '', ...d.data() }) as Item)),
     )
   }, [listId])
   return items

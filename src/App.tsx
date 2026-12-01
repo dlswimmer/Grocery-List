@@ -44,8 +44,8 @@ function Lists({ user }: { user: User }) {
     }
   }, [current])
 
-  const create = async (name: string, store: string) => {
-    const id = await createList(name, store, user.uid, user.email ?? '')
+  const create = async (name: string) => {
+    const id = await createList(name, [], user.uid, user.email ?? '')
     setCurrentId(id)
   }
 
@@ -70,7 +70,7 @@ function Lists({ user }: { user: User }) {
         </p>
       )}
       <main className="content">
-        <ListView key={current.id} list={current} uid={user.uid} />
+        <ListView key={current.id} list={current} uid={user.uid} onManageStores={() => setSettingsOpen(true)} />
       </main>
       {menuOpen && (
         <ListMenu
@@ -93,7 +93,7 @@ function Lists({ user }: { user: User }) {
   )
 }
 
-function FirstList({ onCreate }: { onCreate: (name: string, store: string) => void }) {
+function FirstList({ onCreate }: { onCreate: (name: string) => void }) {
   const [name, setName] = useState('Groceries')
   return (
     <main className="center-screen">
@@ -105,7 +105,7 @@ function FirstList({ onCreate }: { onCreate: (name: string, store: string) => vo
         className="row"
         onSubmit={(e) => {
           e.preventDefault()
-          onCreate(name, '')
+          onCreate(name)
         }}
       >
         <input value={name} onChange={(e) => setName(e.target.value)} aria-label="List name" />

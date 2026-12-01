@@ -11,7 +11,10 @@ keeps working with bad signal in the store.
   about 430 common items in 21 store categories, then learns from what you add.
   When you set an item's category or aisle, the list remembers it, so the next
   time you (or anyone sharing the list) type it, the suggestion fills both in.
-  Aisles are remembered per store (set the store in list settings).
+- **Several stores per list.** Add your stores (Costco, Walmart, King Soopers)
+  in list settings and tap the one you're at. Each phone picks its own store,
+  aisles are remembered separately for each store, and an item can be marked
+  "only at Costco" so it's hidden when you're somewhere else.
 - **Built for the store.** Type `2 milk` to get a quantity. Tap a suggestion to
   add it in one tap. Items are grouped by aisle (or by category), and tapping an
   item moves it to "In the cart". Re-adding something that's in the cart moves it
@@ -70,7 +73,7 @@ accounts with a verified email that is in a list's `memberEmails`:
 
 - Only members can read a list, its items, or what it has learned.
 - Anyone can create a list, but only with themselves as the only member and owner.
-- Any member can rename the list, change its store, or share it with someone new.
+- Any member can rename the list, edit its stores, or share it with someone new.
 - Only the owner can remove other members or delete the list. Anyone can leave.
 - Nobody can change a list's owner.
 
@@ -137,12 +140,12 @@ npm run build
 
 ```
 lists/{listId}
-  name, store, ownerId, memberEmails[], createdAt
+  name, stores[], ownerId, memberEmails[], createdAt
 lists/{listId}/items/{itemId}
-  name, category, aisle, quantity, note, checked, checkedAt, addedBy, createdAt,
+  name, category, store ("" = any), aisle, quantity, note, checked, checkedAt, addedBy, createdAt,
   price (reserved), barcode (reserved)
 lists/{listId}/catalog/{itemKey}          ← what this list has learned
-  name, category, aisles{ <store>: aisle }, useCount, lastUsed,
+  name, category, store, aisles{ <store>: aisle }, useCount, lastUsed,
   price (reserved), barcode (reserved)
 ```
 

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { addMember, deleteList, removeMember, updateList } from '../lib/db'
+import { addMember, addStore, deleteList, removeMember, removeStore, updateList } from '../lib/db'
 import { normalizeEmail } from '../lib/text'
 import type { GroceryList } from '../types'
 import { ConfirmButton } from './ConfirmButton'
@@ -17,7 +17,7 @@ export function ListSettings({
   onClose: () => void
 }) {
   const [name, setName] = useState(list.name)
-  const [store, setStore] = useState(list.store)
+  const [newStore, setNewStore] = useState('')
   const [invite, setInvite] = useState('')
   const [error, setError] = useState<string | null>(null)
   const isOwner = list.ownerId === uid
@@ -33,8 +33,8 @@ export function ListSettings({
   }
 
   const saveDetails = () => {
-    if (name.trim() !== list.name || store.trim() !== list.store) {
-      void run(() => updateList(list.id, { name: name.trim() || list.name, store: store.trim() }))
+    if (name.trim() && name.trim() !== list.name) {
+      void run(() => updateList(list.id, { name: name.trim() }))
     }
   }
 
@@ -44,8 +44,8 @@ export function ListSettings({
       setError('Enter the Google email address of the person to share with.')
       return
     }
-    await run(() => addMember(list.id, value))
     setInvite('')
+    await run(() => addMember(list.id, value))
   }
 
   return (
@@ -61,15 +61,44 @@ export function ListSettings({
           List name
           <input value={name} onChange={(e) => setName(e.target.value)} onBlur={saveDetails} />
         </label>
-        <label>
-          Store
+
+        <h3>Stores</h3>
+        <ul className="members">
+          {list.stores.map((s) => (
+            <li key={s}>
+              <span>{s}</span>
+              <button
+                className="btn small"
+                onClick={() => run(() => removeStore(list.id, s))}
+              >
+                Remove
+              </button>
+            </li>
+          ))}
+        </ul>
+        <form
+          className="row"
+          onSubmit={(e) => {
+            e.preventDefault()
+            if (!newStore.trim()) return
+            void run(() => addStore(list, newStore))
+            setNewStore('')
+          }}
+        >
           <input
-            value={store}
-            onChange={(e) => setStore(e.target.value)}
-            onBlur={saveDetails}
-            placeholder="e.g. Costco (aisles are remembered per store)"
+            id="new-store"
+            value={newStore}
+            onChange={(e) => setNewStore(e.target.value)}
+            placeholder="Costco, Walmart, King Soopers…"
+            aria-label="Add a store"
           />
-        </label>
+          <button className="btn primary" type="submit" disabled={!newStore.trim()}>
+            Add
+          </button>
+        </form>
+        <p className="muted small">
+          Each phone picks the store it's shopping at. Aisles are remembered separately for each store.
+        </p>
 
         <h3>Shared with</h3>
         <ul className="members">

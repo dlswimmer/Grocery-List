@@ -4,8 +4,11 @@ import type { Timestamp } from 'firebase/firestore'
 export interface GroceryList {
   id: string
   name: string
-  /** Store this list is for (e.g. "Costco"). Aisles are remembered per store. */
-  store: string
+  /**
+   * Stores you shop at for this list (e.g. Costco, Walmart). Each phone picks
+   * which one it's shopping at; aisles are remembered per store.
+   */
+  stores: string[]
   ownerId: string
   /** Lowercased Google emails of everyone who can see and edit this list. */
   memberEmails: string[]
@@ -17,7 +20,9 @@ export interface Item {
   id: string
   name: string
   category: string
-  /** Aisle in this list's store, e.g. "7" or "Back wall". Empty if unknown. */
+  /** Only buy at this store ("" = any store). */
+  store: string
+  /** Last aisle entered for this item (the per-store aisles live in the catalog). */
   aisle: string
   quantity: string
   note: string
@@ -40,6 +45,8 @@ export interface LearnedItem {
   category: string
   /** Aisle per store, keyed by lowercased store name ("_any" = list has no store). */
   aisles: Record<string, string>
+  /** Store this item is usually bought at ("" = any). */
+  store?: string
   useCount: number
   lastUsed?: Timestamp
   price?: number | null

@@ -183,3 +183,12 @@ input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: -1
 .list-choice.active { border-color: var(--accent); background: var(--accent-soft); }
 
 .demo-banner { margin: 2px 12px 0; padding: 6px 10px; border-radius: 8px; background: var(--accent-soft); color: var(--accent); font-size: 0.8rem; }
+
+.store-picker { display: flex; gap: 6px; overflow-x: auto; padding: 2px 0 6px; scrollbar-width: none; }
+.store-picker::-webkit-scrollbar { display: none; }
+.chip {
+  flex-shrink: 0; border: 1px solid var(--border); background: var(--surface); border-radius: 999px;
+  padding: 0.3rem 0.85rem; min-height: 36px; font-size: 0.9rem; cursor: pointer; white-space: nowrap;
+}
+.chip.on { background: var(--accent); color: var(--accent-text); border-color: transparent; font-weight: 600; }
+.chip.add { color: var(--accent); border-style: dashed; }

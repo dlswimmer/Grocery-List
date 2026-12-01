@@ -3,7 +3,7 @@ import { groupItems } from './group'
 import type { Item } from '../types'
 
 const item = (name: string, category: string, aisle = ''): Item => ({
-  id: name, name, category, aisle, quantity: '', note: '', checked: false, addedBy: 'u',
+  id: name, name, category, aisle, store: '', quantity: '', note: '', checked: false, addedBy: 'u',
 })
 
 describe('groupItems', () => {

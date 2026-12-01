@@ -3,11 +3,13 @@ import type { Item } from '../types'
 export function ItemRow({
   item,
   showAisle,
+  showStore,
   onToggle,
   onEdit,
 }: {
   item: Item
   showAisle: boolean
+  showStore: boolean
   onToggle: () => void
   onEdit: () => void
 }) {
@@ -22,9 +24,15 @@ export function ItemRow({
             {item.quantity && <span className="qty">{item.quantity}</span>}
             {item.name}
           </span>
-          {(item.note || (showAisle && item.aisle)) && (
+          {(item.note || (showAisle && item.aisle) || (showStore && item.store)) && (
             <span className="item-note">
-              {[showAisle && item.aisle ? `Aisle ${item.aisle}` : '', item.note].filter(Boolean).join(' · ')}
+              {[
+                showStore && item.store ? `${item.store} only` : '',
+                showAisle && item.aisle ? `Aisle ${item.aisle}` : '',
+                item.note,
+              ]
+                .filter(Boolean)
+                .join(' · ')}
             </span>
           )}
         </span>

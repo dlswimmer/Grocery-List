@@ -25,7 +25,7 @@ export function groupItems(items: Item[], mode: GroupMode): Group[] {
     if (mode === 'aisle' && item.aisle) {
       const [n, s] = aisleSortKey(item.aisle)
       key = `a:${item.aisle.toLowerCase()}`
-      label = `Aisle ${item.aisle}`
+      label = /^[A-Z]?\d/i.test(item.aisle) ? `Aisle ${item.aisle}` : item.aisle
       sort = [0, n, s]
     } else {
       key = `c:${item.category}`

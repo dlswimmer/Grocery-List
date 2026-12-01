@@ -27,6 +27,10 @@ describe('suggest', () => {
     expect(names).toContain('Mangoes')
   })
 
+  it('has no aisle when no store is picked', () => {
+    expect(suggest(buildIndex(learned, ''), 'milk')[0].aisle).toBe('')
+  })
+
   it('has no aisle when the store differs', () => {
     expect(suggest(buildIndex(learned, 'Target'), 'milk')[0].aisle).toBe('')
   })

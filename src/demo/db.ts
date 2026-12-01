@@ -1,19 +1,42 @@
 import type { GroceryList, Item } from '../types'
+import type { ItemFacts } from '../lib/db'
 import { itemKey, normalizeEmail, storeKey } from '../lib/text'
 import { newId, update } from './store'
 
-export async function createList(name: string, store: string, uid: string, email: string) {
+export function cleanStores(stores: string[]): string[] {
+  const seen = new Set<string>()
+  return stores
+    .map((s) => s.trim())
+    .filter((s) => s && !seen.has(storeKey(s)) && seen.add(storeKey(s)))
+    .slice(0, 20)
+}
+
+export async function createList(name: string, stores: string[], uid: string, email: string) {
   const listId = newId()
   update((s) => {
-    s.lists.push({ id: listId, name: name.trim() || 'Groceries', store: store.trim(), ownerId: uid, memberEmails: [normalizeEmail(email)] })
+    s.lists.push({ id: listId, name: name.trim() || 'Groceries', stores: cleanStores(stores), ownerId: uid, memberEmails: [normalizeEmail(email)] })
     s.items[listId] = []
     s.catalog[listId] = {}
   })
   return listId
 }
 
-export async function updateList(listId: string, data: Partial<Pick<GroceryList, 'name' | 'store'>>) {
-  update((s) => Object.assign(s.lists.find((l) => l.id === listId)!, data))
+export async function updateList(listId: string, data: Partial<Pick<GroceryList, 'name' | 'stores'>>) {
+  update((s) => Object.assign(s.lists.find((l) => l.id === listId)!, data.stores ? { ...data, stores: cleanStores(data.stores) } : data))
+}
+
+export async function addStore(list: GroceryList, store: string) {
+  update((s) => {
+    const l = s.lists.find((x) => x.id === list.id)!
+    l.stores = cleanStores([...l.stores, store])
+  })
+}
+
+export async function removeStore(listId: string, store: string) {
+  update((s) => {
+    const l = s.lists.find((x) => x.id === listId)!
+    l.stores = l.stores.filter((x) => x !== store)
+  })
 }
 
 export async function addMember(listId: string, email: string) {
@@ -38,7 +61,7 @@ export async function deleteList(listId: string) {
   })
 }
 
-function learn(listId: string, store: string, item: { name: string; category: string; aisle: string }, countUse: boolean) {
+function learn(listId: string, atStore: string, item: ItemFacts, countUse: boolean) {
   const key = itemKey(item.name)
   if (!key) return
   update((s) => {
@@ -48,20 +71,22 @@ function learn(listId: string, store: string, item: { name: string; category: st
       ...prev,
       name: item.name.trim(),
       category: item.category,
-      aisles: item.aisle.trim() ? { ...prev.aisles, [storeKey(store)]: item.aisle.trim() } : prev.aisles,
+      store: item.store.trim(),
+      aisles: item.aisle.trim() ? { ...prev.aisles, [storeKey(atStore)]: item.aisle.trim() } : prev.aisles,
       useCount: prev.useCount + (countUse ? 1 : 0),
     }
   })
 }
 
-export function addItem(list: GroceryList, uid: string, item: { name: string; category: string; aisle: string; quantity: string }) {
+export function addItem(list: GroceryList, uid: string, atStore: string, item: ItemFacts & { quantity: string }) {
   update((s) => {
     ;(s.items[list.id] ??= []).push({
-      id: newId(), name: item.name.trim(), category: item.category, aisle: item.aisle.trim(),
-      quantity: item.quantity.trim(), note: '', checked: false, addedBy: uid, price: null, barcode: null,
+      id: newId(), name: item.name.trim(), category: item.category, store: item.store.trim(),
+      aisle: item.aisle.trim(), quantity: item.quantity.trim(), note: '', checked: false, addedBy: uid,
+      price: null, barcode: null,
     })
   })
-  learn(list.id, list.store, item, true)
+  learn(list.id, atStore, item, true)
 }
 
 function patch(listId: string, itemId: string, changes: Partial<Item>) {
@@ -71,10 +96,11 @@ function patch(listId: string, itemId: string, changes: Partial<Item>) {
   })
 }
 
-export function updateItem(list: GroceryList, item: Item, changes: Partial<Omit<Item, 'id'>>) {
+export function updateItem(list: GroceryList, atStore: string, item: Item, changes: Partial<Omit<Item, 'id'>>) {
   patch(list.id, item.id, changes)
-  if ('category' in changes || 'aisle' in changes || 'name' in changes) {
-    learn(list.id, list.store, { ...item, ...changes }, false)
+  if ('category' in changes || 'aisle' in changes || 'name' in changes || 'store' in changes) {
+    const next = { ...item, ...changes }
+    learn(list.id, atStore, { ...next, aisle: atStore ? next.aisle : '' }, false)
   }
 }
 

@@ -40,7 +40,7 @@ beforeEach(async () => {
   await env.withSecurityRulesDisabled(async (ctx) => {
     const db = ctx.firestore()
     await setDoc(doc(db, 'lists/home'), {
-      name: 'Home', store: 'Costco', ownerId: OWNER.uid,
+      name: 'Home', stores: ['Costco'], ownerId: OWNER.uid,
       memberEmails: [OWNER.email, WIFE.email],
     })
     await setDoc(doc(db, 'lists/home/items/milk'), { name: 'Milk', checked: false })
@@ -64,18 +64,18 @@ describe('lists', () => {
   it('anyone signed in can create a list that only includes themselves', async () => {
     const db = as(STRANGER)
     await assertSucceeds(setDoc(doc(db, 'lists/new'), {
-      name: 'Mine', store: '', ownerId: STRANGER.uid, memberEmails: [STRANGER.email],
+      name: 'Mine', stores: [], ownerId: STRANGER.uid, memberEmails: [STRANGER.email],
     }))
     await assertFails(setDoc(doc(db, 'lists/sneaky'), {
-      name: 'Mine', store: '', ownerId: STRANGER.uid, memberEmails: [STRANGER.email, WIFE.email],
+      name: 'Mine', stores: [], ownerId: STRANGER.uid, memberEmails: [STRANGER.email, WIFE.email],
     }))
     await assertFails(setDoc(doc(db, 'lists/fake-owner'), {
-      name: 'Mine', store: '', ownerId: OWNER.uid, memberEmails: [STRANGER.email],
+      name: 'Mine', stores: [], ownerId: OWNER.uid, memberEmails: [STRANGER.email],
     }))
   })
   it('members can rename and share', async () => {
     const db = as(WIFE)
-    await assertSucceeds(updateDoc(doc(db, 'lists/home'), { name: 'House', store: 'Target' }))
+    await assertSucceeds(updateDoc(doc(db, 'lists/home'), { name: 'House', stores: ['Costco', 'Walmart', 'King Soopers'] }))
     await assertSucceeds(updateDoc(doc(db, 'lists/home'), { memberEmails: arrayUnion('kid@example.com') }))
   })
   it('only the owner can remove other members; anyone can leave', async () => {

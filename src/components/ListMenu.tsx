@@ -13,11 +13,10 @@ export function ListMenu({
   lists: GroceryList[]
   currentId: string | null
   onSelect: (id: string) => void
-  onCreate: (name: string, store: string) => void
+  onCreate: (name: string) => void
   onClose: () => void
 }) {
   const [name, setName] = useState('')
-  const [store, setStore] = useState('')
   return (
     <Sheet title="Your lists" onClose={onClose}>
       <ul className="list-choices">
@@ -32,7 +31,7 @@ export function ListMenu({
             >
               <span>{l.name}</span>
               <span className="muted small">
-                {[l.store, l.memberEmails.length > 1 ? `shared with ${l.memberEmails.length - 1}` : '']
+                {[l.stores.join(', '), l.memberEmails.length > 1 ? `shared with ${l.memberEmails.length - 1}` : '']
                   .filter(Boolean)
                   .join(' · ')}
               </span>
@@ -45,20 +44,12 @@ export function ListMenu({
         onSubmit={(e) => {
           e.preventDefault()
           if (!name.trim()) return
-          onCreate(name, store)
+          onCreate(name)
           onClose()
         }}
       >
         <h3>New list</h3>
-        <div className="row">
-          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Name" aria-label="List name" />
-          <input
-            value={store}
-            onChange={(e) => setStore(e.target.value)}
-            placeholder="Store (optional)"
-            aria-label="Store"
-          />
-        </div>
+        <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Name" aria-label="List name" />
         <button className="btn primary" type="submit" disabled={!name.trim()}>
           Create list
         </button>

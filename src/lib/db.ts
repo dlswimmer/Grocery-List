@@ -19,10 +19,10 @@ export const listsCol = () => collection(db, 'lists')
 export const itemsCol = (listId: string) => collection(db, 'lists', listId, 'items')
 export const catalogCol = (listId: string) => collection(db, 'lists', listId, 'catalog')
 
-export async function createList(name: string, store: string, uid: string, email: string) {
+export async function createList(name: string, stores: string[], uid: string, email: string) {
   const ref = await addDoc(listsCol(), {
     name: name.trim() || 'Groceries',
-    store: store.trim(),
+    stores: cleanStores(stores),
     ownerId: uid,
     memberEmails: [normalizeEmail(email)],
     createdAt: serverTimestamp(),
@@ -30,8 +30,27 @@ export async function createList(name: string, store: string, uid: string, email
   return ref.id
 }
 
-export function updateList(listId: string, data: Partial<Pick<GroceryList, 'name' | 'store'>>) {
-  return updateDoc(doc(db, 'lists', listId), data)
+export function cleanStores(stores: string[]): string[] {
+  const seen = new Set<string>()
+  return stores
+    .map((s) => s.trim())
+    .filter((s) => s && !seen.has(storeKey(s)) && seen.add(storeKey(s)))
+    .slice(0, 20)
+}
+
+export function updateList(listId: string, data: Partial<Pick<GroceryList, 'name' | 'stores'>>) {
+  return updateDoc(doc(db, 'lists', listId), data.stores ? { ...data, stores: cleanStores(data.stores) } : data)
+}
+
+/** Atomic, so two quick adds (or two phones) don't overwrite each other. */
+export function addStore(list: GroceryList, store: string) {
+  const name = store.trim()
+  if (!name || list.stores.some((s) => storeKey(s) === storeKey(name))) return Promise.resolve()
+  return updateDoc(doc(db, 'lists', list.id), { stores: arrayUnion(name) })
+}
+
+export function removeStore(listId: string, store: string) {
+  return updateDoc(doc(db, 'lists', listId), { stores: arrayRemove(store) })
 }
 
 export function addMember(listId: string, email: string) {
@@ -48,13 +67,20 @@ export function deleteList(listId: string) {
   return deleteDoc(doc(db, 'lists', listId))
 }
 
-/** Remember an item's category and aisle so autocomplete gets smarter. */
-function learn(
-  listId: string,
-  store: string,
-  item: { name: string; category: string; aisle: string },
-  countUse: boolean,
-) {
+export interface ItemFacts {
+  name: string
+  category: string
+  /** Aisle at `atStore`. */
+  aisle: string
+  /** Only-at store for the item ("" = any). */
+  store: string
+}
+
+/**
+ * Remember an item's category, usual store, and aisle at the store being
+ * shopped, so autocomplete fills them in next time.
+ */
+function learn(listId: string, atStore: string, item: ItemFacts, countUse: boolean) {
   const key = itemKey(item.name)
   if (!key) return Promise.resolve()
   return setDoc(
@@ -63,21 +89,19 @@ function learn(
       key,
       name: item.name.trim(),
       category: item.category,
-      ...(item.aisle.trim() ? { aisles: { [storeKey(store)]: item.aisle.trim() } } : {}),
+      store: item.store.trim(),
+      ...(item.aisle.trim() ? { aisles: { [storeKey(atStore)]: item.aisle.trim() } } : {}),
       ...(countUse ? { useCount: increment(1), lastUsed: serverTimestamp() } : {}),
     },
     { merge: true },
   )
 }
 
-export async function addItem(
-  list: GroceryList,
-  uid: string,
-  item: { name: string; category: string; aisle: string; quantity: string },
-) {
+export function addItem(list: GroceryList, uid: string, atStore: string, item: ItemFacts & { quantity: string }) {
   const data: Omit<Item, 'id'> = {
     name: item.name.trim(),
     category: item.category,
+    store: item.store.trim(),
     aisle: item.aisle.trim(),
     quantity: item.quantity.trim(),
     note: '',
@@ -89,13 +113,15 @@ export async function addItem(
   // Don't await: with the offline cache these resolve only once the server
   // acknowledges, but the UI updates immediately from the local write.
   void addDoc(itemsCol(list.id), { ...data, createdAt: serverTimestamp(), checkedAt: null })
-  void learn(list.id, list.store, item, true)
+  void learn(list.id, atStore, item, true)
 }
 
-export function updateItem(list: GroceryList, item: Item, changes: Partial<Omit<Item, 'id'>>) {
+export function updateItem(list: GroceryList, atStore: string, item: Item, changes: Partial<Omit<Item, 'id'>>) {
   void updateDoc(doc(itemsCol(list.id), item.id), changes)
-  if ('category' in changes || 'aisle' in changes || 'name' in changes) {
-    void learn(list.id, list.store, { ...item, ...changes }, false)
+  if ('category' in changes || 'aisle' in changes || 'name' in changes || 'store' in changes) {
+    const next = { ...item, ...changes }
+    // An aisle only means something at a specific store.
+    void learn(list.id, atStore, { ...next, aisle: atStore ? next.aisle : '' }, false)
   }
 }
 

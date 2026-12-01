@@ -7,6 +7,7 @@ export interface NewItem {
   name: string
   category: string
   aisle: string
+  store: string
   quantity: string
 }
 
@@ -30,7 +31,7 @@ export function AddItemBar({
   )
   const results = useMemo(() => suggest(index, name, 6), [index, name])
 
-  const add = (s: { name: string; category: string; aisle: string }) => {
+  const add = (s: Omit<NewItem, 'quantity'>) => {
     onAdd({ ...s, quantity })
     setText('')
     inputRef.current?.focus()
@@ -40,7 +41,7 @@ export function AddItemBar({
     if (!name) return
     const exact = results.find((r) => itemKey(r.name) === itemKey(name))
     if (exact) add(exact)
-    else add({ name, category: guessCategory(index, name), aisle: '' })
+    else add({ name, category: guessCategory(index, name), aisle: '', store: '' })
   }
 
   const showResults = focused && results.length > 0
@@ -88,8 +89,9 @@ export function AddItemBar({
                     {already && <span className="tag">on list</span>}
                   </span>
                   <span className="s-meta">
-                    {s.category}
-                    {s.aisle && ` · Aisle ${s.aisle}`}
+                    {[s.category, s.aisle && `Aisle ${s.aisle}`, s.store && `${s.store} only`]
+                      .filter(Boolean)
+                      .join(' · ')}
                   </span>
                 </button>
               </li>

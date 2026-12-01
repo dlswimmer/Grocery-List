@@ -5,13 +5,15 @@ import { Sheet } from './Sheet'
 
 export function EditItemSheet({
   item,
-  store,
+  stores,
+  currentStore,
   onSave,
   onDelete,
   onClose,
 }: {
   item: Item
-  store: string
+  stores: string[]
+  currentStore: string
   onSave: (changes: Partial<Item>) => void
   onDelete: () => void
   onClose: () => void
@@ -21,6 +23,8 @@ export function EditItemSheet({
   const [category, setCategory] = useState(item.category)
   const [aisle, setAisle] = useState(item.aisle)
   const [note, setNote] = useState(item.note)
+  const [store, setStore] = useState(item.store)
+  const storeOptions = item.store && !stores.includes(item.store) ? [...stores, item.store] : stores
   const categories = (CATEGORIES as readonly string[]).includes(category)
     ? CATEGORIES
     : [...CATEGORIES, category]
@@ -32,6 +36,7 @@ export function EditItemSheet({
     if (category !== item.category) changes.category = category
     if (aisle !== item.aisle) changes.aisle = aisle.trim()
     if (note !== item.note) changes.note = note.trim()
+    if (store !== item.store) changes.store = store
     if (Object.keys(changes).length) onSave(changes)
     onClose()
   }
@@ -54,16 +59,31 @@ export function EditItemSheet({
             Quantity
             <input value={quantity} onChange={(e) => setQuantity(e.target.value)} placeholder="2, 1 lb…" />
           </label>
-          <label>
-            Aisle{store ? ` at ${store}` : ''}
-            <input
-              value={aisle}
-              onChange={(e) => setAisle(e.target.value)}
-              placeholder="7, Back…"
-              inputMode="text"
-            />
-          </label>
+          {currentStore && (
+            <label>
+              Aisle at {currentStore}
+              <input
+                value={aisle}
+                onChange={(e) => setAisle(e.target.value)}
+                placeholder="7, Back…"
+                inputMode="text"
+              />
+            </label>
+          )}
         </div>
+        {stores.length > 0 && (
+          <label>
+            Buy at
+            <select value={store} onChange={(e) => setStore(e.target.value)}>
+              <option value="">Any store</option>
+              {storeOptions.map((s) => (
+                <option key={s} value={s}>
+                  {s} only
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <label>
           Category
           <select value={category} onChange={(e) => setCategory(e.target.value)}>
@@ -76,7 +96,11 @@ export function EditItemSheet({
           Note
           <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Brand, size…" />
         </label>
-        <p className="muted small">Category and aisle are remembered for next time.</p>
+        <p className="muted small">
+          {currentStore
+            ? `Category, store and aisle at ${currentStore} are remembered for next time.`
+            : 'Category and store are remembered for next time. Pick a store to set its aisle.'}
+        </p>
         <div className="actions">
           <button
             type="button"

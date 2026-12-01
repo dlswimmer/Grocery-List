@@ -57,6 +57,7 @@ for (const l of listSnaps.docs) {
       name: i.name,
       quantity: i.quantity || '',
       category: i.category || 'Other',
+      store: i.store || '',
       aisle: i.aisle || '',
       note: i.note || '',
       checked: Boolean(i.checked),
@@ -68,7 +69,7 @@ for (const l of listSnaps.docs) {
     items = items.filter((i) => [i.addedAt, i.checkedAt].some((t) => t && new Date(t) >= since))
   }
   items.sort((a, b) => a.category.localeCompare(b.category) || a.name.localeCompare(b.name))
-  out.push({ id: l.id, name: list.name, store: list.store || '', members: list.memberEmails ?? [], items })
+  out.push({ id: l.id, name: list.name, stores: list.stores ?? [], members: list.memberEmails ?? [], items })
 }
 
 if (asJson) {
@@ -77,13 +78,14 @@ if (asJson) {
   for (const list of out) {
     const open = list.items.filter((i) => !i.checked)
     const done = list.items.filter((i) => i.checked)
-    console.log(`## ${list.name}${list.store ? ` (${list.store})` : ''}`)
+    console.log(`## ${list.name}`)
+    if (list.stores.length) console.log(`Stores: ${list.stores.join(', ')}`)
     console.log(`Shared with: ${list.members.join(', ')}\n`)
     if (!open.length) console.log('_Nothing left to get._')
     let cat = ''
     for (const i of open) {
       if (i.category !== cat) console.log(`\n**${(cat = i.category)}**`)
-      const bits = [i.aisle && `aisle ${i.aisle}`, i.note].filter(Boolean).join(', ')
+      const bits = [i.store && `${i.store} only`, i.note].filter(Boolean).join(', ')
       console.log(`- [ ] ${i.quantity ? `${i.quantity} ` : ''}${i.name}${bits ? ` (${bits})` : ''}`)
     }
     if (done.length) {
