@@ -5,6 +5,7 @@ import { groupItems, type GroupMode } from '../lib/group'
 import { buildIndex } from '../lib/suggest'
 import { itemKey } from '../lib/text'
 import type { GroceryList, Item } from '../types'
+import { ConfirmButton } from './ConfirmButton'
 import { AddItemBar, type NewItem } from './AddItemBar'
 import { EditItemSheet } from './EditItemSheet'
 import { ItemRow } from './ItemRow'
@@ -115,16 +116,13 @@ export function ListView({ list, uid }: { list: GroceryList; uid: string }) {
             <button className="link" onClick={() => setShowCart((s) => !s)} aria-expanded={showCart}>
               {showCart ? '▾' : '▸'} In the cart ({done.length})
             </button>
-            <button
+            <ConfirmButton
               className="btn small"
-              onClick={() => {
-                if (confirm(`Clear ${done.length} checked item${done.length === 1 ? '' : 's'}?`)) {
-                  void clearChecked(list.id, items)
-                }
-              }}
+              confirmLabel={`Clear ${done.length}?`}
+              onConfirm={() => void clearChecked(list.id, items)}
             >
               Clear
-            </button>
+            </ConfirmButton>
           </div>
           {showCart && (
             <ul className="items">

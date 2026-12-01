@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { addMember, deleteList, removeMember, updateList } from '../lib/db'
 import { normalizeEmail } from '../lib/text'
 import type { GroceryList } from '../types'
+import { ConfirmButton } from './ConfirmButton'
 import { Sheet } from './Sheet'
 
 export function ListSettings({
@@ -112,25 +113,19 @@ export function ListSettings({
 
         <div className="actions">
           {isOwner ? (
-            <button
-              className="btn danger"
-              onClick={() => {
-                if (confirm(`Delete "${list.name}" for everyone?`)) {
-                  void run(() => deleteList(list.id)).then(onClose)
-                }
-              }}
+            <ConfirmButton
+              confirmLabel="Tap again to delete for everyone"
+              onConfirm={() => void run(() => deleteList(list.id)).then(onClose)}
             >
               Delete list
-            </button>
+            </ConfirmButton>
           ) : (
-            <button
-              className="btn danger"
-              onClick={() => {
-                if (confirm(`Leave "${list.name}"?`)) void run(() => removeMember(list.id, me)).then(onClose)
-              }}
+            <ConfirmButton
+              confirmLabel="Tap again to leave"
+              onConfirm={() => void run(() => removeMember(list.id, me)).then(onClose)}
             >
               Leave list
-            </button>
+            </ConfirmButton>
           )}
         </div>
       </div>

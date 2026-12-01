@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { User } from 'firebase/auth'
-import { firebaseConfigured } from './firebase'
+import { firebaseConfigured, isDemo } from './lib/session'
 import { useAuth } from './hooks/useAuth'
 import { useLists } from './hooks/useFirestore'
 import { createList } from './lib/db'
@@ -64,6 +64,11 @@ function Lists({ user }: { user: User }) {
           {current.memberEmails.length > 1 ? '👥' : '⚙︎'}
         </button>
       </header>
+      {isDemo && (
+        <p className="demo-banner">
+          Demo: no sign-in or syncing. Changes are saved only in this browser.
+        </p>
+      )}
       <main className="content">
         <ListView key={current.id} list={current} uid={user.uid} />
       </main>

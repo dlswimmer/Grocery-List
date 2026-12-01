@@ -1,6 +1,5 @@
 import { useState } from 'react'
-import { signOut } from 'firebase/auth'
-import { auth } from '../firebase'
+import { currentEmail, isDemo, signOutUser } from '../lib/session'
 import type { GroceryList } from '../types'
 import { Sheet } from './Sheet'
 
@@ -65,9 +64,9 @@ export function ListMenu({
         </button>
       </form>
       <div className="actions">
-        <span className="muted small">Signed in as {auth.currentUser?.email}</span>
-        <button className="btn small" onClick={() => signOut(auth)}>
-          Sign out
+        <span className="muted small">{isDemo ? 'Demo mode' : `Signed in as ${currentEmail()}`}</span>
+        <button className="btn small" onClick={() => void signOutUser()}>
+          {isDemo ? 'Reset demo' : 'Sign out'}
         </button>
       </div>
     </Sheet>

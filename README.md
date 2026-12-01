@@ -97,6 +97,16 @@ It uses a Google Cloud service account with read-only access:
 npm run read-lists -- --list groceries
 ```
 
+## Try the UI without Firebase
+
+```sh
+npm run build:demo   # → dist-demo/index.html, one self-contained file
+```
+
+The demo build swaps the Firebase layer for an in-browser store with sample
+data (see `src/demo/` and `vite.demo.config.ts`). There's no sign-in or
+syncing, and changes are saved only in that browser.
+
 ## Development
 
 ```sh
