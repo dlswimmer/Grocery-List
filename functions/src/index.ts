@@ -3,7 +3,7 @@ import { defineSecret, defineString } from 'firebase-functions/params'
 import { setGlobalOptions } from 'firebase-functions'
 import { initializeApp } from 'firebase-admin/app'
 import { getFirestore } from 'firebase-admin/firestore'
-import { findStores, lookupAisle, token } from './kroger.js'
+import { findStores, KrogerError, lookupAisle, resetTokenCache, token } from './kroger.js'
 import { firstName, headingOutMessage, notifyMembers } from './push.js'
 
 initializeApp()
@@ -38,10 +38,20 @@ async function krogerToken() {
   }
 }
 
-/** Turn Kroger API failures into a message the app can show (instead of "INTERNAL"). */
-async function fromKroger<T>(what: string, run: () => Promise<T>): Promise<T> {
+/**
+ * Run a Kroger request with a signed-in token. If Kroger refuses it (401/403),
+ * sign in again once: a cached token can predate a change to the app's access.
+ * Failures become a message the app can show (instead of "INTERNAL").
+ */
+async function fromKroger<T>(what: string, run: (auth: string) => Promise<T>): Promise<T> {
   try {
-    return await run()
+    try {
+      return await run(await krogerToken())
+    } catch (e) {
+      if (!(e instanceof KrogerError) || (e.status !== 401 && e.status !== 403)) throw e
+      resetTokenCache()
+      return await run(await krogerToken())
+    }
   } catch (e) {
     if (e instanceof HttpsError) throw e
     console.error(`Kroger ${what} failed`, e)
@@ -54,8 +64,7 @@ export const krogerStores = onCall({ secrets: [KROGER_CLIENT_SECRET] }, async (r
   await requireInvited(req.auth)
   const zip = String(req.data?.zip ?? '').trim()
   if (!/^\d{5}$/.test(zip)) throw new HttpsError('invalid-argument', 'Enter a 5-digit ZIP code.')
-  const auth = await krogerToken()
-  return { stores: await fromKroger('store search', () => findStores(auth, zip)) }
+  return { stores: await fromKroger('store search', (auth) => findStores(auth, zip)) }
 })
 
 /** Which aisle an item is in at one Kroger store, plus its shelf price. */
@@ -64,8 +73,7 @@ export const krogerAisle = onCall({ secrets: [KROGER_CLIENT_SECRET] }, async (re
   const locationId = String(req.data?.locationId ?? '')
   const term = String(req.data?.term ?? '').trim().slice(0, 100)
   if (!/^\w{1,20}$/.test(locationId) || !term) throw new HttpsError('invalid-argument', 'Missing store or item.')
-  const auth = await krogerToken()
-  return { result: await fromKroger('product search', () => lookupAisle(auth, locationId, term)) }
+  return { result: await fromKroger('product search', (auth) => lookupAisle(auth, locationId, term)) }
 })
 
 /** "I'm heading to Costco": notify the list's other members. */

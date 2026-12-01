@@ -11,7 +11,7 @@ const API = 'https://api.kroger.com/v1'
  * bots, including Node's default "node" User-Agent, so identify the app.
  */
 const BASE_HEADERS = {
-  'User-Agent': 'GroceryList/1.0 (+https://dlswimmer.web.app)',
+  'User-Agent': 'Mozilla/5.0 (compatible; GroceryList/1.0; +https://dlswimmer.web.app)',
   Accept: 'application/json',
   'Accept-Language': 'en-US,en;q=0.9',
 }
@@ -56,8 +56,18 @@ export function resetTokenCache() {
   cached = null
 }
 
+/** A refused Kroger request, with its HTTP status. */
+export class KrogerError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message)
+  }
+}
+
 /** "(403: reason from Kroger)" so a failure says why. */
-async function failure(what: string, res: Response): Promise<Error> {
+async function failure(what: string, res: Response): Promise<KrogerError> {
   const text = await res.text().catch(() => '')
   let reason = text.replace(/\s+/g, ' ').slice(0, 200)
   try {
@@ -66,11 +76,11 @@ async function failure(what: string, res: Response): Promise<Error> {
   } catch {
     /* not JSON */
   }
-  return new Error(`${what} (${res.status}${reason ? `: ${reason}` : ''})`)
+  return new KrogerError(`${what} (${res.status}${reason ? `: ${reason}` : ''})`, res.status)
 }
 
 export async function findStores(auth: string, zip: string, fetcher = fetch): Promise<KrogerStore[]> {
-  const url = `${API}/locations?filter.zipCode.near=${encodeURIComponent(zip)}&filter.radiusInMiles=15&filter.limit=10`
+  const url = `${API}/locations?filter.zipCode.near=${encodeURIComponent(zip)}&filter.limit=10`
   const res = await fetcher(url, { headers: { ...BASE_HEADERS, Authorization: `Bearer ${auth}` } })
   if (!res.ok) throw await failure('Kroger store search failed', res)
   const body = (await res.json()) as { data?: RawLocation[] }
