@@ -3,6 +3,7 @@
  * be tried with no Firebase project. Used only by `npm run build:demo`.
  */
 import type { GroceryList, Item, LearnedItem } from '../types'
+import { itemKey } from '../lib/text'
 
 export const DEMO_UID = 'demo-you'
 export const DEMO_EMAIL = 'you@example.com'
@@ -15,7 +16,7 @@ interface State {
   catalog: Record<string, Record<string, LearnedItem>>
 }
 
-const KEY = 'grocery-demo-v4'
+const KEY = 'grocery-demo-v6'
 const id = () => Math.random().toString(36).slice(2, 10)
 
 const PRICES: Record<string, Record<string, number>> = {
@@ -25,6 +26,18 @@ const PRICES: Record<string, Record<string, number>> = {
   'bananas': { costco: 1.99, walmart: 1.32, 'king soopers': 1.49 },
   'paper towels': { costco: 23.99 },
   'rotisserie chicken': { costco: 4.99 },
+}
+
+const DAY = 24 * 60 * 60 * 1000
+const daysAgo = (d: number) => Date.now() - d * DAY
+/** Days ago each was bought, so "due again" and history have something to show. */
+const HISTORY: Record<string, number[]> = {
+  milk: [29, 22, 15, 8],
+  eggs: [26, 19, 12, 5],
+  butter: [45, 30, 16],
+  coffee: [33, 19, 5],
+  'greek yogurt': [24, 17, 10],
+  'paper towels': [70, 38, 6],
 }
 
 function seed(): State {
@@ -65,7 +78,10 @@ function seed(): State {
     ['dish soap', 'Dish soap', 'Household & Cleaning', '', { costco: '20', walmart: 'B4' }, 3],
     ['ice cream', 'Ice cream', 'Frozen', '', { costco: '15', walmart: 'F2', 'king soopers': '18' }, 4],
   ] as const) {
-    learned[key] = { key, name, category, store, aisles: { ...aisles }, prices: PRICES[key], useCount: count }
+    learned[itemKey(name)] = {
+      key: itemKey(name), name, category, store, aisles: { ...aisles }, prices: PRICES[key], useCount: count,
+      ...(HISTORY[key] ? { boughtAt: HISTORY[key].map(daysAgo), lastBoughtStore: 'Costco' } : {}),
+    }
   }
   return {
     lists: [

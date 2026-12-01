@@ -39,6 +39,13 @@ export async function removeStore(listId: string, store: string) {
   })
 }
 
+export async function setWalkOrder(listId: string, store: string, order: string[]) {
+  update((s) => {
+    const l = s.lists.find((x) => x.id === listId)!
+    l.walkOrder = { ...l.walkOrder, [storeKey(store)]: order }
+  })
+}
+
 export async function addMember(listId: string, email: string) {
   update((s) => {
     const l = s.lists.find((x) => x.id === listId)!
@@ -106,6 +113,17 @@ export function updateItem(list: GroceryList, atStore: string, item: Item, chang
     const next = { ...item, ...changes }
     learn(list.id, atStore, { ...next, aisle: atStore ? next.aisle : '', price: atStore ? next.price : null }, false)
   }
+}
+
+export function recordPurchase(listId: string, name: string, store: string) {
+  const key = itemKey(name)
+  update((s) => {
+    const entry = s.catalog[listId]?.[key]
+    if (entry) {
+      entry.boughtAt = [...(entry.boughtAt ?? []), Date.now()]
+      entry.lastBoughtStore = store
+    }
+  })
 }
 
 export function setChecked(listId: string, itemId: string, checked: boolean) {

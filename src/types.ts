@@ -9,6 +9,8 @@ export interface GroceryList {
    * which one it's shopping at; aisles are remembered per store.
    */
   stores: string[]
+  /** Section (category) order per store, keyed like aisles. Missing = default order. */
+  walkOrder?: Record<string, string[]>
   ownerId: string
   /** Lowercased Google emails of everyone who can see and edit this list. */
   memberEmails: string[]
@@ -50,6 +52,10 @@ export interface LearnedItem {
   aisles: Record<string, string>
   /** Store this item is usually bought at ("" = any). */
   store?: string
+  /** When it was checked off (ms since epoch), for purchase history. */
+  boughtAt?: number[]
+  /** Store it was last checked off at. */
+  lastBoughtStore?: string
   /** Last price paid per store, keyed like `aisles`. */
   prices?: Record<string, number>
   useCount: number

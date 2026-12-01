@@ -26,11 +26,24 @@ keeps working with bad signal in the store.
   list shows an estimated total for what's left and what's in the cart.
 - **Quick to use.** Swipe right to check off, swipe left to delete (with undo).
   "Usuals" re-add things you buy often in one tap. Check off something whose
-  aisle isn't known at your store and the app asks where it was (skippable). Items show who added them,
+  aisle isn't known at your store and the app asks where it was (skippable).
+  The screen stays on while you're shopping (a store is picked).
+- **Paste a list or a recipe.** Paste several lines (or tap *Paste list*):
+  quantities, units and prep words are stripped ("2 cups chopped onions" →
+  2 cups Onions), each line is matched to an item you already use, and you
+  untick what you have before adding.
+- **Names that match.** "avocado", "Avocados" and "AVOCADO" are the same item,
+  and close misspellings ("avacado") are suggested.
+- **Walking order.** For stores without aisle numbers (Costco), tap ⇅ and put
+  the sections in the order you walk them.
+- **Purchase history.** Checking something off records it. *Purchase history*
+  shows when you last bought each item and how often, and Usuals puts things
+  you're about due to buy first (with a dot). Items show who added them,
   and you get a heads-up when someone else adds something.
 
-Planned: King Soopers aisle lookup (Kroger API) and snapping a shelf tag to fill
-in an item and its price. Items already have a reserved `barcode` field.
+Planned (needs a small server function): King Soopers aisle lookup (Kroger
+API), snapping a shelf tag to fill in an item and its price, and a "heading to
+the store" notification to the other person. Items already have a reserved `barcode` field.
 
 ## Firebase setup (one time)
 
@@ -147,13 +160,13 @@ npm run build
 
 ```
 lists/{listId}
-  name, stores[], ownerId, memberEmails[], createdAt
+  name, stores[], walkOrder{ <store>: [category…] }, ownerId, memberEmails[], createdAt
 lists/{listId}/items/{itemId}
   name, category, store ("" = any), aisle, quantity, note, price, checked, checkedAt,
   addedBy, addedByName, createdAt, barcode (reserved)
 lists/{listId}/catalog/{itemKey}          ← what this list has learned
   name, category, store, aisles{ <store>: aisle }, prices{ <store>: price },
-  useCount, lastUsed, barcode (reserved)
+  boughtAt[], lastBoughtStore, useCount, lastUsed, barcode (reserved)
 ```
 
 ## Code map

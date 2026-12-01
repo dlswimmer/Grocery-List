@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useItems, useLearned } from '../hooks/useFirestore'
 import { useWakeLock } from '../hooks/useWakeLock'
-import { addItem, clearChecked, deleteItem, setChecked, updateItem } from '../lib/db'
+import { addItem, clearChecked, deleteItem, recordPurchase, setChecked, setWalkOrder, updateItem } from '../lib/db'
 import { groupItems, type GroupMode } from '../lib/group'
 import { estimateTotal, formatPrice } from '../lib/price'
 import { buildIndex } from '../lib/suggest'
@@ -10,6 +10,9 @@ import type { GroceryList, Item } from '../types'
 import { AddItemBar, type NewItem } from './AddItemBar'
 import { AislePrompt } from './AislePrompt'
 import { BulkAddSheet } from './BulkAddSheet'
+import { WalkOrderSheet } from './WalkOrderSheet'
+import { HistorySheet } from './HistorySheet'
+import { rhythm } from '../lib/history'
 import type { Matched } from '../lib/ingredients'
 import { ConfirmButton } from './ConfirmButton'
 import { EditItemSheet } from './EditItemSheet'
@@ -57,6 +60,8 @@ export function ListView({
   // Item just checked off whose aisle at this store we don't know yet.
   const [askAisle, setAskAisle] = useState<string | null>(null)
   const [bulkText, setBulkText] = useState<string | null>(null)
+  const [arranging, setArranging] = useState(false)
+  const [showHistory, setShowHistory] = useState(false)
 
   // If the store was removed from the list, fall back to "Any store".
   const current = list.stores.some((s) => storeKey(s) === storeKey(store)) ? store : ''
@@ -69,7 +74,7 @@ export function ListView({
     const m = new Map<string, { aisle?: string; price?: number }>()
     if (!current) return m
     for (const l of learned) {
-      m.set(l.key, { aisle: l.aisles?.[storeKey(current)], price: l.prices?.[storeKey(current)] })
+      m.set(itemKey(l.name), { aisle: l.aisles?.[storeKey(current)], price: l.prices?.[storeKey(current)] })
     }
     return m
   }, [learned, current])
@@ -105,11 +110,16 @@ export function ListView({
 
   const toggle = (item: Item) => {
     setChecked(list.id, item.id, !item.checked)
+    if (!item.checked) recordPurchase(list.id, item.name, current)
     if (!item.checked && current && !withAisle(item).aisle) setAskAisle(item.id)
     else if (askAisle === item.id) setAskAisle(null)
   }
   const cart = estimateTotal(done.map(withAisle))
-  const groups = useMemo(() => groupItems(visible, current ? mode : 'category'), [visible, mode, current])
+  const walkOrder = current ? list.walkOrder?.[storeKey(current)] : undefined
+  const groups = useMemo(
+    () => groupItems(visible, current ? mode : 'category', walkOrder),
+    [visible, mode, current, walkOrder],
+  )
   const editingItem = items.find((i) => i.id === editing)
 
   const flash = (text: string, action?: { label: string; run: () => void }) => {
@@ -135,15 +145,26 @@ export function ListView({
   }
 
   const onListKeys = useMemo(() => new Set(open.map((i) => itemKey(i.name))), [open])
-  const usuals = useMemo(
-    () =>
-      learned
-        .filter((l) => (l.useCount ?? 0) >= 2 && !onListKeys.has(l.key))
-        .filter((l) => !current || !l.store || storeKey(l.store) === storeKey(current))
-        .sort((a, b) => (b.useCount ?? 0) - (a.useCount ?? 0))
-        .slice(0, 12),
-    [learned, onListKeys, current],
-  )
+  const usuals = useMemo(() => {
+    const now = Date.now()
+    return learned
+      .map((l) => ({ ...l, due: rhythm(l.boughtAt, now)?.due ?? false }))
+      .filter((l) => (l.due || (l.useCount ?? 0) >= 2) && !onListKeys.has(itemKey(l.name)))
+      .filter((l) => !current || !l.store || storeKey(l.store) === storeKey(current))
+      // Things you're about due to buy again come first.
+      .sort((a, b) => Number(b.due) - Number(a.due) || (b.useCount ?? 0) - (a.useCount ?? 0))
+      .slice(0, 12)
+  }, [learned, onListKeys, current])
+
+  const addLearned = (u: (typeof learned)[number]) =>
+    onAdd({
+      name: u.name,
+      category: u.category,
+      store: u.store ?? '',
+      aisle: current ? (u.aisles?.[storeKey(current)] ?? '') : '',
+      price: current ? (u.prices?.[storeKey(current)] ?? null) : null,
+      quantity: '',
+    })
 
   // Let people know when someone else adds something while they're looking.
   const seen = useRef<Set<string> | null>(null)
@@ -226,19 +247,7 @@ export function ListView({
     <>
       <AddItemBar index={index} items={items} onAdd={onAdd} onBulk={(t) => setBulkText(t)} />
       <StorePicker stores={list.stores} current={current} onPick={setStore} onAdd={onManageStores} />
-      <Usuals
-        items={usuals}
-        onAdd={(u) =>
-          onAdd({
-            name: u.name,
-            category: u.category,
-            store: u.store ?? '',
-            aisle: current ? (u.aisles?.[storeKey(current)] ?? '') : '',
-            price: current ? (u.prices?.[storeKey(current)] ?? null) : null,
-            quantity: '',
-          })
-        }
-      />
+      <Usuals items={usuals} onAdd={addLearned} />
 
       <div className="toolbar">
         <span className="muted small">
@@ -246,13 +255,23 @@ export function ListView({
           {left.priced > 0 && ` · about ${formatPrice(left.total)}`}
         </span>
         {current && (
-          <div className="segmented" role="group" aria-label="Group by">
-            <button className={mode === 'aisle' ? 'on' : ''} onClick={() => changeMode('aisle')}>
-              Aisle
+          <div className="toolbar-right">
+            <button
+              className="icon-btn small"
+              onClick={() => setArranging(true)}
+              aria-label={`Arrange sections for ${current}`}
+              title="Arrange sections"
+            >
+              ⇅
             </button>
-            <button className={mode === 'category' ? 'on' : ''} onClick={() => changeMode('category')}>
-              Category
-            </button>
+            <div className="segmented" role="group" aria-label="Group by">
+              <button className={mode === 'aisle' ? 'on' : ''} onClick={() => changeMode('aisle')}>
+                Aisle
+              </button>
+              <button className={mode === 'category' ? 'on' : ''} onClick={() => changeMode('category')}>
+                Category
+              </button>
+            </div>
           </div>
         )}
       </div>
@@ -296,6 +315,32 @@ export function ListView({
           </div>
           {showCart && <ul className="items">{done.map((item) => row(withAisle(item), false))}</ul>}
         </section>
+      )}
+
+      <p className="history-link">
+        <button className="link" onClick={() => setShowHistory(true)}>
+          Purchase history
+        </button>
+      </p>
+
+      {showHistory && (
+        <HistorySheet
+          learned={learned}
+          onAdd={(l) => {
+            addLearned(l)
+            setShowHistory(false)
+          }}
+          onClose={() => setShowHistory(false)}
+        />
+      )}
+
+      {arranging && current && (
+        <WalkOrderSheet
+          store={current}
+          order={walkOrder ?? []}
+          onSave={(order) => void setWalkOrder(list.id, current, order)}
+          onClose={() => setArranging(false)}
+        />
       )}
 
       {bulkText !== null && (

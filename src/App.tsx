@@ -149,7 +149,7 @@ function DemoWelcome() {
       <ul>
         <li>Tap the store you're at, and the list sorts itself by that store's aisles.</li>
         <li>Tap or swipe right to check something off. Swipe left to delete.</li>
-        <li>Type "2 milk", or tap a Usual to re-add it in one tap.</li>
+        <li>Type "2 milk", tap a Usual (a dot means you're about due), or paste a recipe's ingredients.</li>
         <li>What one of us adds shows up on the other's phone right away. Watch for David adding something.</li>
       </ul>
       <button

@@ -19,7 +19,11 @@ function aisleSortKey(aisle: string): [number, string] {
  * Group unchecked items for walking the store. In aisle mode, items with a
  * known aisle come first in aisle order; the rest fall back to category order.
  */
-export function groupItems(items: Item[], mode: GroupMode): Group[] {
+export function groupItems(items: Item[], mode: GroupMode, order?: string[]): Group[] {
+  const rank = (c: string) => {
+    const i = order?.indexOf(c) ?? -1
+    return i === -1 ? (order?.length ?? 0) + categoryRank(c) : i
+  }
   const groups = new Map<string, Group & { sort: [number, number, string] }>()
   for (const item of items) {
     let key: string, label: string, sort: [number, number, string]
@@ -31,7 +35,7 @@ export function groupItems(items: Item[], mode: GroupMode): Group[] {
     } else {
       key = `g:${item.category.toLowerCase()}`
       label = item.category
-      sort = [1, categoryRank(item.category), item.category]
+      sort = [1, rank(item.category), item.category]
     }
     // An aisle named like a category ("Produce") shares that category's group.
     if (!groups.has(key)) groups.set(key, { key, label, items: [], sort })

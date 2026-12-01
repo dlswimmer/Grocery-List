@@ -22,7 +22,7 @@ export function buildIndex(learned: LearnedItem[], store: string): Suggestion[] 
     byKey.set(itemKey(item.name), { ...item, aisle: '', store: '', price: null, learned: false, score: 0 })
   }
   for (const l of learned) {
-    byKey.set(l.key, {
+    byKey.set(itemKey(l.name), {
       name: l.name,
       category: l.category || DEFAULT_CATEGORY,
       aisle: store ? (l.aisles?.[storeKey(store)] ?? '') : '',

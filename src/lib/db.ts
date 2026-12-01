@@ -5,6 +5,7 @@ import {
   collection,
   deleteDoc,
   doc,
+  FieldPath,
   increment,
   serverTimestamp,
   setDoc,
@@ -51,6 +52,10 @@ export function addStore(list: GroceryList, store: string) {
 
 export function removeStore(listId: string, store: string) {
   return updateDoc(doc(db, 'lists', listId), { stores: arrayRemove(store) })
+}
+
+export function setWalkOrder(listId: string, store: string, order: string[]) {
+  return updateDoc(doc(db, 'lists', listId), new FieldPath('walkOrder', storeKey(store)), order)
 }
 
 export function addMember(listId: string, email: string) {
@@ -132,6 +137,17 @@ export function updateItem(list: GroceryList, atStore: string, item: Item, chang
     // Aisles and prices only mean something at a specific store.
     void learn(list.id, atStore, { ...next, aisle: atStore ? next.aisle : '', price: atStore ? next.price : null }, false)
   }
+}
+
+/** Remember that this was bought, for history and "due again" reminders. */
+export function recordPurchase(listId: string, name: string, store: string) {
+  const key = itemKey(name)
+  if (!key) return
+  void setDoc(
+    doc(catalogCol(listId), key),
+    { boughtAt: arrayUnion(Date.now()), lastBoughtStore: store },
+    { merge: true },
+  )
 }
 
 export function setChecked(listId: string, itemId: string, checked: boolean) {
