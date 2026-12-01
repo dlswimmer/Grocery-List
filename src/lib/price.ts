@@ -1,4 +1,4 @@
-import type { Item } from '../types'
+import type { Item, PricePoint } from '../types'
 
 /** How many of an item a quantity means: "3" → 3, "2 cans" → 2, "1.5 lb" → 1.5, "" → 1. */
 export function quantityCount(quantity: string): number {
@@ -29,4 +29,15 @@ export function estimateTotal(items: Item[]): { total: number; priced: number } 
     priced++
   }
   return { total: Math.round(total * 100) / 100, priced }
+}
+
+/**
+ * Price changes, newest first: repeats of the same price collapse into the
+ * first time it was seen.
+ */
+export function priceChanges(log: PricePoint[] | undefined, limit = 6): PricePoint[] {
+  const sorted = [...(log ?? [])].filter((x) => typeof x?.p === 'number').sort((a, b) => a.at - b.at)
+  const changes: PricePoint[] = []
+  for (const x of sorted) if (changes[changes.length - 1]?.p !== x.p) changes.push(x)
+  return changes.reverse().slice(0, limit)
 }

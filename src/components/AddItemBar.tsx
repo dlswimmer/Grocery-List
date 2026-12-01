@@ -10,6 +10,7 @@ export interface NewItem {
   store: string
   price?: number | null
   quantity: string
+  note?: string
 }
 
 export function AddItemBar({
@@ -17,16 +18,23 @@ export function AddItemBar({
   items,
   onAdd,
   onBulk,
+  onPhoto,
+  reading = false,
 }: {
   index: Suggestion[]
   items: Item[]
   onAdd: (item: NewItem) => void
   /** Open the several-items sheet, optionally with pasted text. */
   onBulk: (text: string) => void
+  /** Add from a photo of a shelf tag or product. Leave out where photos can't be read. */
+  onPhoto?: (photo: File) => void
+  /** A photo is being read. */
+  reading?: boolean
 }) {
   const [text, setText] = useState('')
   const [focused, setFocused] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
+  const photoRef = useRef<HTMLInputElement>(null)
   const { quantity, name } = parseEntry(text)
 
   const onList = useMemo(
@@ -79,6 +87,32 @@ export function AddItemBar({
           autoCapitalize="sentences"
           enterKeyHint="done"
         />
+        {onPhoto && !name && (
+          <>
+            <button
+              className="btn"
+              type="button"
+              onClick={() => photoRef.current?.click()}
+              disabled={reading}
+              aria-label="Add from a photo of the shelf tag"
+              title="Snap a shelf tag or product"
+            >
+              {reading ? 'Reading…' : '📷'}
+            </button>
+            <input
+              ref={photoRef}
+              type="file"
+              accept="image/*"
+              capture="environment"
+              hidden
+              onChange={(e) => {
+                const file = e.target.files?.[0]
+                e.target.value = ''
+                if (file) onPhoto(file)
+              }}
+            />
+          </>
+        )}
         {name ? (
           <button className="btn primary" type="submit" aria-label="Add">
             Add

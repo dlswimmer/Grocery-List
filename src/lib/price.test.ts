@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { estimateTotal, formatPrice, parsePrice, quantityCount } from './price'
+import { estimateTotal, formatPrice, parsePrice, priceChanges, quantityCount } from './price'
 import type { Item } from '../types'
 
 const item = (price: number | null, quantity = ''): Item => ({
@@ -23,4 +23,21 @@ describe('price helpers', () => {
     expect(estimateTotal([item(2.5, '2'), item(1), item(null)])).toEqual({ total: 6, priced: 2 })
   })
   it('formats dollars', () => expect(formatPrice(6)).toBe('$6.00'))
+})
+
+describe('priceChanges', () => {
+  it('lists changes newest first and collapses repeats', () => {
+    const log = [
+      { p: 3.49, at: 1 },
+      { p: 3.49, at: 2 },
+      { p: 3.99, at: 3 },
+      { p: 3.49, at: 4 },
+    ]
+    expect(priceChanges(log)).toEqual([
+      { p: 3.49, at: 4 },
+      { p: 3.99, at: 3 },
+      { p: 3.49, at: 1 },
+    ])
+    expect(priceChanges(undefined)).toEqual([])
+  })
 })

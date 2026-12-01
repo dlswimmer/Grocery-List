@@ -77,6 +77,17 @@ export async function setKrogerStore(
   })
 }
 
+export function logPrice(listId: string, store: string, name: string, price: number | null | undefined) {
+  const key = itemKey(name)
+  if (!key || !store || typeof price !== 'number') return
+  update((s) => {
+    const e = s.catalog[listId]?.[key]
+    if (!e) return
+    const k = storeKey(store)
+    e.priceLog = { ...e.priceLog, [k]: [...(e.priceLog?.[k] ?? []), { p: price, at: Date.now() }] }
+  })
+}
+
 export function learnAisle(listId: string, store: string, name: string, aisle: string, price: number | null) {
   const key = itemKey(name)
   update((s) => {
@@ -85,6 +96,7 @@ export function learnAisle(listId: string, store: string, name: string, aisle: s
     e.aisles = { ...e.aisles, [storeKey(store)]: aisle }
     if (price != null) e.prices = { ...e.prices, [storeKey(store)]: price }
   })
+  logPrice(listId, store, name, price)
 }
 
 export async function isInvited(_email: string): Promise<boolean> {
@@ -138,7 +150,7 @@ export function addItem(list: GroceryList, user: { uid: string; name: string }, 
   update((s) => {
     ;(s.items[list.id] ??= []).push({
       id: newId(), name: item.name.trim(), category: item.category, store: item.store.trim(),
-      aisle: item.aisle.trim(), quantity: item.quantity.trim(), note: '', checked: false, addedBy: user.uid, addedByName: user.name,
+      aisle: item.aisle.trim(), quantity: item.quantity.trim(), note: (item.note ?? '').trim(), checked: false, addedBy: user.uid, addedByName: user.name,
       price: item.price ?? null, barcode: null,
     })
   })
@@ -158,6 +170,7 @@ export function updateItem(list: GroceryList, atStore: string, item: Item, chang
     const next = { ...item, ...changes }
     learn(list.id, atStore, { ...next, aisle: atStore ? next.aisle : '', price: atStore ? next.price : null }, false)
   }
+  if ('price' in changes) logPrice(list.id, atStore, changes.name ?? item.name, changes.price)
 }
 
 export function recordPurchase(listId: string, name: string, store: string) {
