@@ -32,8 +32,20 @@ async function requireInvited(auth: Parameters<typeof requireUser>[0]) {
 async function krogerToken() {
   try {
     return await token(KROGER_CLIENT_ID.value(), KROGER_CLIENT_SECRET.value())
-  } catch {
+  } catch (e) {
+    console.error('Kroger sign-in failed', e)
     throw new HttpsError('unavailable', "Couldn't reach Kroger. Check the app ID and secret.")
+  }
+}
+
+/** Turn Kroger API failures into a message the app can show (instead of "INTERNAL"). */
+async function fromKroger<T>(what: string, run: () => Promise<T>): Promise<T> {
+  try {
+    return await run()
+  } catch (e) {
+    if (e instanceof HttpsError) throw e
+    console.error(`Kroger ${what} failed`, e)
+    throw new HttpsError('unavailable', `Kroger ${what} didn't work: ${(e as Error).message}`)
   }
 }
 
@@ -42,7 +54,8 @@ export const krogerStores = onCall({ secrets: [KROGER_CLIENT_SECRET] }, async (r
   await requireInvited(req.auth)
   const zip = String(req.data?.zip ?? '').trim()
   if (!/^\d{5}$/.test(zip)) throw new HttpsError('invalid-argument', 'Enter a 5-digit ZIP code.')
-  return { stores: await findStores(await krogerToken(), zip) }
+  const auth = await krogerToken()
+  return { stores: await fromKroger('store search', () => findStores(auth, zip)) }
 })
 
 /** Which aisle an item is in at one Kroger store, plus its shelf price. */
@@ -51,7 +64,8 @@ export const krogerAisle = onCall({ secrets: [KROGER_CLIENT_SECRET] }, async (re
   const locationId = String(req.data?.locationId ?? '')
   const term = String(req.data?.term ?? '').trim().slice(0, 100)
   if (!/^\w{1,20}$/.test(locationId) || !term) throw new HttpsError('invalid-argument', 'Missing store or item.')
-  return { result: await lookupAisle(await krogerToken(), locationId, term) }
+  const auth = await krogerToken()
+  return { result: await fromKroger('product search', () => lookupAisle(auth, locationId, term)) }
 })
 
 /** "I'm heading to Costco": notify the list's other members. */
