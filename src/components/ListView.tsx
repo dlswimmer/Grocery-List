@@ -160,25 +160,25 @@ export function ListView({
   // At a store linked to King Soopers, look up aisles we don't know yet, a few at a time.
   const kroger = current ? list.kroger?.[storeKey(current)] : undefined
   const tried = useRef(new Set<string>())
-  const missing = visible.filter((i) => !i.aisle).map((i) => `${i.name}\t${i.category}`)
+  const missing = visible.filter((i) => !i.aisle).map((i) => `${i.name}\t${i.category}\t${i.barcode ?? ''}`)
   const missingKey = missing.join('|')
   useEffect(() => {
     if (!kroger || !current) return
     const todo = missingKey
       .split('|')
       .filter(Boolean)
-      .map((entry) => entry.split('\t') as [string, string])
+      .map((entry) => entry.split('\t') as [string, string, string])
       .filter(([n]) => !tried.current.has(`${kroger.locationId}:${itemKey(n)}`))
       .slice(0, 8)
     if (!todo.length) return
     let cancelled = false
     void (async () => {
       let found = 0
-      for (const [name, category] of todo) {
+      for (const [name, category, upc] of todo) {
         if (cancelled) return
         tried.current.add(`${kroger.locationId}:${itemKey(name)}`)
         try {
-          const r = await krogerAisle(kroger.locationId, name, category)
+          const r = await krogerAisle(kroger.locationId, name, category, upc)
           if (r?.aisle) {
             const knownPrice = atStore.get(itemKey(name))?.price
             learnAisle(list.id, current, name, r.aisle, knownPrice == null ? r.price : null)
@@ -319,11 +319,13 @@ export function ListView({
         price: r.price,
         quantity: '',
         note: r.brand,
+        barcode: r.code,
       })
       if (existing) {
         const changes: Partial<Item> = {}
         if (r.price != null && r.price !== existing.price) changes.price = r.price
         if (r.brand && !existing.note) changes.note = r.brand
+        if (r.code && r.code !== existing.barcode) changes.barcode = r.code
         if (Object.keys(changes).length) updateItem(list, current, existing, changes)
       } else {
         logPrice(list.id, current, name, r.price)

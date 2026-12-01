@@ -8,11 +8,11 @@ const fake = (stop_reason: string, parsed_output: unknown) =>
 describe('readShelfTag', () => {
   it('returns a cleaned-up result', async () => {
     const r = await readShelfTag(
-      fake('end_turn', { found: true, name: ' Tortilla Chips ', brand: 'Tostitos Scoops', price: 4.999, category: 'Snacks' }),
+      fake('end_turn', { found: true, name: ' Tortilla Chips ', brand: 'Tostitos Scoops', code: '0 28400-07193 0', price: 4.999, category: 'Snacks' }),
       'AAAA',
       'image/jpeg',
     )
-    expect(r).toEqual({ name: 'Tortilla Chips', brand: 'Tostitos Scoops', price: 5, category: 'Snacks' })
+    expect(r).toEqual({ name: 'Tortilla Chips', brand: 'Tostitos Scoops', code: '028400071930', price: 5, category: 'Snacks' })
   })
 
   it('returns null when nothing was found or the request was declined', async () => {
@@ -21,7 +21,7 @@ describe('readShelfTag', () => {
   })
 
   it('drops prices that make no sense', async () => {
-    const r = await readShelfTag(fake('end_turn', { found: true, name: 'Milk', brand: '', price: 0, category: 'Dairy & Eggs' }), 'A', 'image/png')
+    const r = await readShelfTag(fake('end_turn', { found: true, name: 'Milk', brand: '', code: '', price: 0, category: 'Dairy & Eggs' }), 'A', 'image/png')
     expect(r?.price).toBeNull()
   })
 })

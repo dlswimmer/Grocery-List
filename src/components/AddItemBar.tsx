@@ -11,6 +11,8 @@ export interface NewItem {
   price?: number | null
   quantity: string
   note?: string
+  /** UPC or store item number, from a photo. */
+  barcode?: string
 }
 
 export function AddItemBar({

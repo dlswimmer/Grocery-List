@@ -37,7 +37,8 @@ keeps working with bad signal in the store.
 - **Photo add.** Tap 📷 and snap a shelf tag or product. Claude reads it
   (the `readTag` function, needs the `ANTHROPIC_API_KEY` secret) and adds the
   item with a general name ("Tortilla Chips"), the brand in the note, the
-  section and the price.
+  section, the price, and the UPC (or Costco item number). At a store linked
+  to King Soopers, a UPC finds the exact product's aisle.
 - **Price history.** Every price entered, read from a photo or found at King
   Soopers is kept per store; the item's edit sheet shows how it has changed.
 - **Walking order.** For stores without aisle numbers (Costco), tap ⇅ and put
