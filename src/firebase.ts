@@ -19,7 +19,7 @@ const useEmulators = env.VITE_USE_EMULATORS === 'true'
 export const firebaseConfigured =
   useEmulators || Boolean(env.VITE_FIREBASE_API_KEY && env.VITE_FIREBASE_PROJECT_ID)
 
-const app = initializeApp({
+export const app = initializeApp({
   apiKey: env.VITE_FIREBASE_API_KEY ?? 'missing',
   authDomain: env.VITE_FIREBASE_AUTH_DOMAIN,
   projectId: useEmulators ? 'demo-grocery' : (env.VITE_FIREBASE_PROJECT_ID ?? 'missing'),

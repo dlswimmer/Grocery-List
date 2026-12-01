@@ -12,7 +12,7 @@
     "test:rules": "npm --prefix rules-tests test",
     "read-lists": "node scripts/read-lists.mjs",
     "deploy": "npm run build && npx firebase-tools deploy",
-    "emulators": "npx --prefix rules-tests firebase emulators:start --only auth,firestore --project demo-grocery",
+    "emulators": "npx --prefix rules-tests firebase emulators:start --only auth,firestore,functions --project demo-grocery",
     "build:demo": "vite build --config vite.demo.config.ts"
   },
   "dependencies": {

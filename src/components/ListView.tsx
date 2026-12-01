@@ -1,7 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useItems, useLearned } from '../hooks/useFirestore'
 import { useWakeLock } from '../hooks/useWakeLock'
-import { addItem, clearChecked, deleteItem, recordPurchase, setChecked, setWalkOrder, updateItem } from '../lib/db'
+import {
+  addItem,
+  clearChecked,
+  deleteItem,
+  learnAisle,
+  recordPurchase,
+  setChecked,
+  setWalkOrder,
+  updateItem,
+} from '../lib/db'
+import { krogerAisle } from '../lib/server'
 import { groupItems, type GroupMode } from '../lib/group'
 import { estimateTotal, formatPrice } from '../lib/price'
 import { buildIndex } from '../lib/suggest'
@@ -116,6 +126,42 @@ export function ListView({
   }
   const cart = estimateTotal(done.map(withAisle))
   const walkOrder = current ? list.walkOrder?.[storeKey(current)] : undefined
+
+  // At a store linked to King Soopers, look up aisles we don't know yet, a few at a time.
+  const kroger = current ? list.kroger?.[storeKey(current)] : undefined
+  const tried = useRef(new Set<string>())
+  const missing = visible.filter((i) => !i.aisle).map((i) => i.name)
+  const missingKey = missing.join('|')
+  useEffect(() => {
+    if (!kroger || !current) return
+    const todo = missingKey
+      .split('|')
+      .filter((n) => n && !tried.current.has(`${kroger.locationId}:${itemKey(n)}`))
+      .slice(0, 8)
+    if (!todo.length) return
+    let cancelled = false
+    void (async () => {
+      let found = 0
+      for (const name of todo) {
+        if (cancelled) return
+        tried.current.add(`${kroger.locationId}:${itemKey(name)}`)
+        try {
+          const r = await krogerAisle(kroger.locationId, name)
+          if (r?.aisle) {
+            const knownPrice = atStore.get(itemKey(name))?.price
+            learnAisle(list.id, current, name, r.aisle, knownPrice == null ? r.price : null)
+            found++
+          }
+        } catch {
+          return // offline or Kroger unavailable: try again next time the list opens
+        }
+      }
+      if (found) flash(`Found ${found} aisle${found === 1 ? '' : 's'} at ${kroger.name}`)
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [kroger, current, missingKey, list.id, atStore])
   const groups = useMemo(
     () => groupItems(visible, current ? mode : 'category', walkOrder),
     [visible, mode, current, walkOrder],

@@ -3,6 +3,8 @@ import { addMember, addStore, deleteList, removeMember, removeStore, updateList 
 import { normalizeEmail } from '../lib/text'
 import type { GroceryList } from '../types'
 import { ConfirmButton } from './ConfirmButton'
+import { KrogerLink } from './KrogerLink'
+import { serverAvailable } from '../lib/server'
 import { Sheet } from './Sheet'
 
 export function ListSettings({
@@ -65,8 +67,11 @@ export function ListSettings({
         <h3>Stores</h3>
         <ul className="members">
           {list.stores.map((s) => (
-            <li key={s}>
-              <span>{s}</span>
+            <li key={s} className="store-row">
+              <span className="store-row-text">
+                <span>{s}</span>
+                {serverAvailable && <KrogerLink list={list} store={s} />}
+              </span>
               <button
                 className="btn small"
                 onClick={() => run(() => removeStore(list.id, s))}
