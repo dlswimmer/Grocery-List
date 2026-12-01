@@ -37,6 +37,15 @@ describe('groupItems', () => {
     ).map((g) => g.label)
     expect(labels).toEqual(['Frozen', 'Produce', 'Bakery'])
   })
+  it('follows a learned walking order, keeping new sections near their neighbors', () => {
+    const labels = groupItems(
+      [item('Chips', 'Snacks', '25'), item('Pepperoni', 'Deli', '101'), item('Peas', 'Produce', '105'), item('Soda', 'Beverages', '30')],
+      'aisle',
+      undefined,
+      ['Aisle 105', 'Aisle 101', 'Aisle 25'],
+    ).map((g) => g.label)
+    expect(labels).toEqual(['Aisle 105', 'Aisle 101', 'Aisle 25', 'Aisle 30'])
+  })
   it('ignores aisles in category mode', () => {
     expect(groupItems(items, 'category').map((g) => g.label)).toEqual([
       'Produce', 'Dairy & Eggs', 'Breakfast & Cereal', 'Frozen',

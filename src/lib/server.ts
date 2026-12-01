@@ -24,10 +24,10 @@ export async function findKrogerStores(zip: string): Promise<KrogerStore[]> {
   return (await call({ zip })).data.stores
 }
 
-export async function krogerAisle(locationId: string, term: string): Promise<AisleResult | null> {
-  const call = httpsCallable<{ locationId: string; term: string }, { result: AisleResult | null }>(
+export async function krogerAisle(locationId: string, term: string, category = ''): Promise<AisleResult | null> {
+  const call = httpsCallable<{ locationId: string; term: string; category: string }, { result: AisleResult | null }>(
     functions,
     'krogerAisle',
   )
-  return (await call({ locationId, term })).data.result
+  return (await call({ locationId, term, category })).data.result
 }

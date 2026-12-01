@@ -62,14 +62,17 @@ export function suggest(index: Suggestion[], query: string, limit = 6): Suggesti
 export function guessCategory(index: Suggestion[], name: string): string {
   const exact = index.find((s) => itemKey(s.name) === itemKey(name))
   if (exact) return exact.category
-  // Match on the last word ("organic baby spinach" → "Spinach").
+  // Match the longest ending first: "sugar snap peas" → "Snap peas" (Produce)
+  // before "peas" alone would pick "Frozen peas".
   const words = itemKey(name).split(' ')
-  for (let i = words.length - 1; i >= 0; i--) {
-    const w = words[i].replace(/s$/, '')
-    const hit = index.find((s) => {
-      const k = itemKey(s.name)
-      return k === w || k === `${w}s` || k.endsWith(` ${w}`) || k.endsWith(` ${w}s`)
-    })
+  for (let i = 0; i < words.length; i++) {
+    const tail = words.slice(i).join(' ')
+    const exactTail = index.find((s) => itemKey(s.name) === tail)
+    if (exactTail) return exactTail.category
+  }
+  for (let i = 0; i < words.length; i++) {
+    const tail = words.slice(i).join(' ')
+    const hit = index.find((s) => itemKey(s.name).endsWith(` ${tail}`))
     if (hit) return hit.category
   }
   return DEFAULT_CATEGORY

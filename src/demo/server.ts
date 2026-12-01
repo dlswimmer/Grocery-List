@@ -5,6 +5,6 @@ export const serverAvailable = false
 export async function findKrogerStores(_zip: string): Promise<KrogerStore[]> {
   return []
 }
-export async function krogerAisle(_locationId: string, _term: string): Promise<AisleResult | null> {
+export async function krogerAisle(_locationId: string, _term: string, _category = ''): Promise<AisleResult | null> {
   return null
 }

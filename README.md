@@ -35,7 +35,11 @@ keeps working with bad signal in the store.
 - **Names that match.** "avocado", "Avocados" and "AVOCADO" are the same item,
   and close misspellings ("avacado") are suggested.
 - **Walking order.** For stores without aisle numbers (Costco), tap ⇅ and put
-  the sections in the order you walk them.
+  the sections in the order you walk them. The app also learns each store's
+  order on its own from the order you check things off (a trip ends on Clear
+  cart or after 2 hours idle), so aisles like King Soopers' 100s wall
+  departments land where you actually reach them. A hand-set order wins until
+  you tap "Use learned order".
 - **Purchase history.** Checking something off records it. *Purchase history*
   shows when you last bought each item and how often, and Usuals puts things
   you're about due to buy first (with a dot). Items show who added them,
@@ -229,7 +233,7 @@ npm run build
 ```
 allowedUsers/{email}                       ← invite list: invitedBy, invitedAt
 lists/{listId}
-  name, stores[], walkOrder{ <store>: [category…] }, ownerId, memberEmails[], createdAt
+  name, stores[], walkOrder{ <store>: [category…] }, walkLearned{ <store>: { <section>: 0–1 } }, ownerId, memberEmails[], createdAt
 lists/{listId}/items/{itemId}
   name, category, store ("" = any), aisle, quantity, note, price, checked, checkedAt,
   addedBy, addedByName, createdAt, barcode (reserved)

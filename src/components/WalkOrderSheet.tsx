@@ -6,13 +6,19 @@ import { Sheet } from './Sheet'
 export function WalkOrderSheet({
   store,
   order,
+  learned = [],
   onSave,
+  onUseLearned,
   onClose,
 }: {
   store: string
   /** Current saved order, or empty for the default. */
   order: string[]
+  /** Sections in the order learned from your check-offs, earliest first. */
+  learned?: string[]
   onSave: (order: string[]) => void
+  /** Drop the hand-set order so the learned one is used. Only when a hand-set order exists. */
+  onUseLearned?: () => void
   onClose: () => void
 }) {
   const initial = [...order.filter((c) => (CATEGORIES as readonly string[]).includes(c)), ...CATEGORIES.filter((c) => !order.includes(c))]
@@ -31,6 +37,12 @@ export function WalkOrderSheet({
       <p className="muted small">
         Move sections into the order you reach them. Items without an aisle number follow this order at {store}.
       </p>
+      {learned.length >= 2 && (
+        <p className="muted small">
+          Learned from your trips: {learned.join(' → ')}
+          {onUseLearned ? '. Your hand-set order is used instead.' : '. This is used until you save your own order.'}
+        </p>
+      )}
       <ol className="walk-list">
         {list.map((c, i) => (
           <li key={c}>
@@ -54,6 +66,17 @@ export function WalkOrderSheet({
         <button className="btn" onClick={() => setList([...CATEGORIES])}>
           Reset
         </button>
+        {onUseLearned && (
+          <button
+            className="btn"
+            onClick={() => {
+              onUseLearned()
+              onClose()
+            }}
+          >
+            Use learned order
+          </button>
+        )}
         <button
           className="btn primary"
           onClick={() => {
