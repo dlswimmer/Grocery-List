@@ -25,7 +25,8 @@ keeps working with bad signal in the store.
 - **Optional prices.** Give an item a price and it's remembered per store. The
   list shows an estimated total for what's left and what's in the cart.
 - **Quick to use.** Swipe right to check off, swipe left to delete (with undo).
-  "Usuals" re-add things you buy often in one tap. Items show who added them,
+  "Usuals" re-add things you buy often in one tap. Check off something whose
+  aisle isn't known at your store and the app asks where it was (skippable). Items show who added them,
   and you get a heads-up when someone else adds something.
 
 Planned: King Soopers aisle lookup (Kroger API) and snapping a shelf tag to fill

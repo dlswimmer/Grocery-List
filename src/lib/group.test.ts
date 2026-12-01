@@ -22,6 +22,13 @@ describe('groupItems', () => {
     const labels = groupItems([item('Bananas', 'Produce', 'Produce'), item('Limes', 'Produce')], 'aisle').map((g) => g.label)
     expect(labels).toEqual(['Produce'])
   })
+  it('sorts lettered aisles naturally', () => {
+    const labels = groupItems(
+      [item('a', 'Other', 'A20'), item('b', 'Other', 'A9'), item('c', 'Other', '3'), item('d', 'Other', 'B4')],
+      'aisle',
+    ).map((g) => g.label)
+    expect(labels).toEqual(['Aisle 3', 'Aisle A9', 'Aisle A20', 'Aisle B4'])
+  })
   it('ignores aisles in category mode', () => {
     expect(groupItems(items, 'category').map((g) => g.label)).toEqual([
       'Produce', 'Dairy & Eggs', 'Breakfast & Cereal', 'Frozen',

@@ -211,3 +211,14 @@ input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: -1
 .link.small { font-size: inherit; padding: 0; }
 
 .item-price { margin-left: auto; padding-left: 8px; font-size: 0.85rem; color: var(--muted); font-variant-numeric: tabular-nums; flex-shrink: 0; }
+
+.aisle-prompt {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 15; margin: 0 auto; max-width: 640px;
+  background: var(--surface); border-top: 1px solid var(--border); box-shadow: var(--shadow);
+  border-radius: 16px 16px 0 0; display: flex; flex-direction: column; gap: 8px;
+  padding: 12px max(16px, env(safe-area-inset-right, 0px)) calc(12px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
+}
+.aisle-prompt-q { font-size: 0.95rem; }
+.aisle-prompt-recent { display: flex; gap: 6px; flex-wrap: wrap; }
+.aisle-prompt .row input { min-width: 0; }
+.toast.lifted { bottom: calc(200px + env(safe-area-inset-bottom)); }

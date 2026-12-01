@@ -7,6 +7,7 @@ import { buildIndex } from '../lib/suggest'
 import { itemKey, storeKey } from '../lib/text'
 import type { GroceryList, Item } from '../types'
 import { AddItemBar, type NewItem } from './AddItemBar'
+import { AislePrompt } from './AislePrompt'
 import { ConfirmButton } from './ConfirmButton'
 import { EditItemSheet } from './EditItemSheet'
 import { ItemRow } from './ItemRow'
@@ -50,6 +51,8 @@ export function ListView({
   const [toast, setToast] = useState<{ text: string; action?: { label: string; run: () => void } } | null>(null)
   // Deletes wait a few seconds so they can be undone.
   const [pendingDelete, setPendingDelete] = useState<Set<string>>(new Set())
+  // Item just checked off whose aisle at this store we don't know yet.
+  const [askAisle, setAskAisle] = useState<string | null>(null)
 
   // If the store was removed from the list, fall back to "Any store".
   const current = list.stores.some((s) => storeKey(s) === storeKey(store)) ? store : ''
@@ -82,6 +85,23 @@ export function ListView({
   const elsewhere = open.filter((i) => !here(i))
   const done = live.filter((i) => i.checked)
   const left = estimateTotal(visible)
+  const askItem = askAisle ? items.find((i) => i.id === askAisle) : undefined
+  // Aisles of things already in the cart, most recent first: likely answers.
+  const recentAisles = [
+    ...new Set(
+      done
+        .slice()
+        .reverse()
+        .map((i) => withAisle(i).aisle)
+        .filter(Boolean),
+    ),
+  ].slice(0, 4)
+
+  const toggle = (item: Item) => {
+    setChecked(list.id, item.id, !item.checked)
+    if (!item.checked && current && !withAisle(item).aisle) setAskAisle(item.id)
+    else if (askAisle === item.id) setAskAisle(null)
+  }
   const cart = estimateTotal(done.map(withAisle))
   const groups = useMemo(() => groupItems(visible, current ? mode : 'category'), [visible, mode, current])
   const editingItem = items.find((i) => i.id === editing)
@@ -172,7 +192,7 @@ export function ListView({
       showAisle={showAisle}
       showStore={!current || storeKey(item.store) !== storeKey(current)}
       addedBy={item.addedBy !== uid ? item.addedByName : undefined}
-      onToggle={() => setChecked(list.id, item.id, !item.checked)}
+      onToggle={() => toggle(item)}
       onEdit={() => setEditing(item.id)}
       onDelete={() => remove(item)}
     />
@@ -254,8 +274,23 @@ export function ListView({
         </section>
       )}
 
+      {askItem && current && (
+        <AislePrompt
+          key={askItem.id}
+          itemName={askItem.name}
+          store={current}
+          recent={recentAisles}
+          onSave={(aisle) => {
+            updateItem(list, current, askItem, { aisle })
+            setAskAisle(null)
+            flash(`Saved: ${askItem.name} is in ${/^[A-Z]?\d/i.test(aisle) ? `aisle ${aisle}` : aisle} at ${current}`)
+          }}
+          onSkip={() => setAskAisle(null)}
+        />
+      )}
+
       {toast && (
-        <div className="toast" role="status">
+        <div className={`toast ${askItem && current ? "lifted" : ""}`} role="status">
           <span>{toast.text}</span>
           {toast.action && (
             <button className="link" onClick={toast.action.run}>

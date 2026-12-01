@@ -9,8 +9,9 @@ export interface Group {
   items: Item[]
 }
 
+/** Plain numbers first in numeric order, then labels like A9, A20, B4, then names. */
 function aisleSortKey(aisle: string): [number, string] {
-  const n = parseFloat(aisle)
+  const n = Number(aisle)
   return [Number.isNaN(n) ? Infinity : n, aisle.toLowerCase()]
 }
 
@@ -39,7 +40,9 @@ export function groupItems(items: Item[], mode: GroupMode): Group[] {
   return [...groups.values()]
     .sort(
       (a, b) =>
-        a.sort[0] - b.sort[0] || a.sort[1] - b.sort[1] || a.sort[2].localeCompare(b.sort[2]),
+        a.sort[0] - b.sort[0] ||
+        a.sort[1] - b.sort[1] ||
+        a.sort[2].localeCompare(b.sort[2], undefined, { numeric: true }),
     )
     .map(({ sort: _sort, ...g }) => g)
 }
