@@ -74,7 +74,15 @@ Everything here fits in Firebase's free Spark plan.
    npm run deploy        # builds, then deploys Hosting + Firestore rules
    ```
 
-   The app is then live at <https://grocery-list-d23bc.web.app>. Open it on each
+   The app is then live at <https://dlswimmer.web.app> (the `site` in
+   [`firebase.json`](firebase.json); create it under Hosting → *Add another site*).
+   Sign-in runs on that same domain (`VITE_FIREBASE_AUTH_DOMAIN`), which keeps
+   Google sign-in working in Safari. For that, add
+   `https://dlswimmer.web.app/__/auth/handler` to the *Authorized redirect URIs*
+   of the "Web client (auto created by Google Service)" at
+   <https://console.cloud.google.com/apis/credentials?project=grocery-list-d23bc>,
+   and `dlswimmer.web.app` under Authentication → Settings → Authorized domains.
+   Open it on each
    phone and use *Add to Home Screen* (Safari share menu on iPhone, ⋮ menu in
    Chrome on Android).
 
