@@ -1,13 +1,14 @@
 import { useState } from 'react'
 import { CATEGORIES } from '../data/categories'
-import { formatPrice, parsePrice } from '../lib/price'
-import type { Item } from '../types'
+import { formatPrice, parsePrice, priceChanges } from '../lib/price'
+import type { Item, PricePoint } from '../types'
 import { Sheet } from './Sheet'
 
 export function EditItemSheet({
   item,
   stores,
   currentStore,
+  priceHistory,
   onSave,
   onDelete,
   onClose,
@@ -15,6 +16,8 @@ export function EditItemSheet({
   item: Item
   stores: string[]
   currentStore: string
+  /** Prices seen at the current store. */
+  priceHistory?: PricePoint[]
   onSave: (changes: Partial<Item>) => void
   onDelete: () => void
   onClose: () => void
@@ -26,6 +29,7 @@ export function EditItemSheet({
   const [note, setNote] = useState(item.note)
   const [store, setStore] = useState(item.store)
   const [price, setPrice] = useState(typeof item.price === 'number' ? item.price.toFixed(2) : '')
+  const priceSteps = priceChanges(priceHistory)
   const storeOptions = item.store && !stores.includes(item.store) ? [...stores, item.store] : stores
   const categories = (CATEGORIES as readonly string[]).includes(category)
     ? CATEGORIES
@@ -84,6 +88,14 @@ export function EditItemSheet({
             inputMode="decimal"
           />
         </label>
+        {priceSteps.length > 0 && (
+          <p className="muted small price-history">
+            Price history at {currentStore}:{' '}
+            {priceSteps
+              .map((x) => `${formatPrice(x.p)} (${new Date(x.at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })})`)
+              .join(' · ')}
+          </p>
+        )}
         {stores.length > 0 && (
           <label>
             Buy at

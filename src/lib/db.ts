@@ -84,6 +84,17 @@ export function setKrogerStore(
   return updateDoc(doc(db, 'lists', listId), new FieldPath('kroger', storeKey(store)), kroger ?? deleteField())
 }
 
+/** Add a price seen for an item at a store to its price history. */
+export function logPrice(listId: string, store: string, name: string, price: number | null | undefined) {
+  const key = itemKey(name)
+  if (!key || !store || typeof price !== 'number') return
+  void setDoc(
+    doc(catalogCol(listId), key),
+    { key, name: name.trim(), priceLog: { [storeKey(store)]: arrayUnion({ p: price, at: Date.now() }) } },
+    { merge: true },
+  )
+}
+
 /** Save an aisle (and price, if none yet) found for an item at a store. */
 export function learnAisle(listId: string, store: string, name: string, aisle: string, price: number | null) {
   const key = itemKey(name)
@@ -98,6 +109,7 @@ export function learnAisle(listId: string, store: string, name: string, aisle: s
     },
     { merge: true },
   )
+  logPrice(listId, store, name, price)
 }
 
 /** Share a list. This also invites them to the app, so they can start lists of their own. */
@@ -139,6 +151,8 @@ export interface ItemFacts {
   store: string
   /** Price at `atStore`, if known. */
   price?: number | null
+  /** Note for the new item, e.g. the brand from a photo. */
+  note?: string
 }
 
 /**
@@ -175,7 +189,7 @@ export function addItem(
     store: item.store.trim(),
     aisle: item.aisle.trim(),
     quantity: item.quantity.trim(),
-    note: '',
+    note: (item.note ?? '').trim(),
     checked: false,
     addedBy: user.uid,
     addedByName: user.name,
@@ -195,6 +209,7 @@ export function updateItem(list: GroceryList, atStore: string, item: Item, chang
     // Aisles and prices only mean something at a specific store.
     void learn(list.id, atStore, { ...next, aisle: atStore ? next.aisle : '', price: atStore ? next.price : null }, false)
   }
+  if ('price' in changes) logPrice(list.id, atStore, changes.name ?? item.name, changes.price)
 }
 
 /** Remember that this was bought, for history and "due again" reminders. */

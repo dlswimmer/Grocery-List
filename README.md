@@ -34,6 +34,12 @@ keeps working with bad signal in the store.
   untick what you have before adding.
 - **Names that match.** "avocado", "Avocados" and "AVOCADO" are the same item,
   and close misspellings ("avacado") are suggested.
+- **Photo add.** Tap 📷 and snap a shelf tag or product. Claude reads it
+  (the `readTag` function, needs the `ANTHROPIC_API_KEY` secret) and adds the
+  item with a general name ("Tortilla Chips"), the brand in the note, the
+  section and the price.
+- **Price history.** Every price entered, read from a photo or found at King
+  Soopers is kept per store; the item's edit sheet shows how it has changed.
 - **Walking order.** For stores without aisle numbers (Costco), tap ⇅ and put
   the sections in the order you walk them. The app also learns each store's
   order on its own from the order you check things off (a trip ends on Clear

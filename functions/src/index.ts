@@ -5,6 +5,8 @@ import { initializeApp } from 'firebase-admin/app'
 import { getFirestore } from 'firebase-admin/firestore'
 import { BASE_HEADERS, findStores, KrogerError, lookupAisle, resetTokenCache, token } from './kroger.js'
 import { firstName, headingOutMessage, notifyMembers } from './push.js'
+import Anthropic from '@anthropic-ai/sdk'
+import { MEDIA_TYPES, readShelfTag, type MediaType } from './shelf-tag.js'
 
 initializeApp()
 
@@ -18,6 +20,8 @@ const KROGER_CLIENT_ID = defineString('KROGER_CLIENT_ID')
 // small Cloudflare Worker (relay/kroger-relay.js). Sign-in still goes direct.
 const KROGER_RELAY_URL = defineString('KROGER_RELAY_URL')
 const KROGER_RELAY_KEY = defineSecret('KROGER_RELAY_KEY')
+// Claude API key for reading shelf-tag photos. Set with functions:secrets:set ANTHROPIC_API_KEY.
+const ANTHROPIC_API_KEY = defineSecret('ANTHROPIC_API_KEY')
 
 /** fetch, but sent through the relay. */
 const viaRelay: typeof fetch = (input, init) => {
@@ -88,6 +92,26 @@ export const krogerAisle = onCall({ secrets: [KROGER_CLIENT_SECRET, KROGER_RELAY
   const category = String(req.data?.category ?? '').slice(0, 60)
   if (!/^\w{1,20}$/.test(locationId) || !term) throw new HttpsError('invalid-argument', 'Missing store or item.')
   return { result: await fromKroger('product search', (auth) => lookupAisle(auth, locationId, term, viaRelay, BASE_HEADERS, category)) }
+})
+
+/** Read a shelf tag or product photo: name, brand, price and section. */
+export const readTag = onCall({ secrets: [ANTHROPIC_API_KEY], timeoutSeconds: 120 }, async (req) => {
+  await requireInvited(req.auth)
+  const image = String(req.data?.image ?? '')
+  const mediaType = String(req.data?.mediaType ?? '') as MediaType
+  if (!MEDIA_TYPES.includes(mediaType) || !image || !/^[A-Za-z0-9+/=]+$/.test(image)) {
+    throw new HttpsError('invalid-argument', 'Missing photo.')
+  }
+  // The app shrinks photos first; this is about 3 MB of image.
+  if (image.length > 4_000_000) throw new HttpsError('invalid-argument', 'That photo is too large.')
+  try {
+    return { result: await readShelfTag(new Anthropic({ apiKey: ANTHROPIC_API_KEY.value() }), image, mediaType) }
+  } catch (e) {
+    console.error('Reading shelf tag failed', e)
+    if (e instanceof Anthropic.RateLimitError) throw new HttpsError('resource-exhausted', 'Too many photos at once. Try again in a minute.')
+    if (e instanceof Anthropic.AuthenticationError) throw new HttpsError('failed-precondition', 'The photo reader key is not set up right.')
+    throw new HttpsError('unavailable', "Couldn't read the photo. Try again.")
+  }
 })
 
 /** "I'm heading to Costco": notify the list's other members. */

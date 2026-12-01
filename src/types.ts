@@ -21,6 +21,11 @@ export interface GroceryList {
   createdAt?: Timestamp
 }
 
+export interface PricePoint {
+  p: number
+  at: number
+}
+
 /** lists/{listId}/items/{itemId} */
 export interface Item {
   id: string
@@ -62,6 +67,8 @@ export interface LearnedItem {
   lastBoughtStore?: string
   /** Last price paid per store, keyed like `aisles`. */
   prices?: Record<string, number>
+  /** Every price seen per store, keyed like `aisles`: p = dollars, at = ms since epoch. */
+  priceLog?: Record<string, PricePoint[]>
   useCount: number
   lastUsed?: Timestamp
   price?: number | null

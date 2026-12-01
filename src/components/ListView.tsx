@@ -6,6 +6,7 @@ import {
   clearChecked,
   deleteItem,
   learnAisle,
+  logPrice,
   recordPurchase,
   setChecked,
   setWalkOrder,
@@ -13,7 +14,8 @@ import {
   saveWalkLearned,
   updateItem,
 } from '../lib/db'
-import { krogerAisle } from '../lib/server'
+import { krogerAisle, readTag, serverAvailable } from '../lib/server'
+import { shrinkPhoto } from '../lib/photo'
 import { sendHeadingOut } from '../lib/push'
 import { groupItems, sectionOf, type GroupMode } from '../lib/group'
 import { estimateTotal, formatPrice } from '../lib/price'
@@ -295,6 +297,45 @@ export function ListView({
     flash(`Added ${n.name} to ${where}`, { label: 'Change', run: () => editByName(n.name) })
   }
 
+  const [reading, setReading] = useState(false)
+  /** Snap a shelf tag or product: add it with its price, brand in the note. */
+  const addFromPhoto = async (photo: File) => {
+    setReading(true)
+    try {
+      const { data, mediaType } = await shrinkPhoto(photo)
+      const r = await readTag(data, mediaType)
+      if (!r) {
+        flash("Couldn't find a product in that photo")
+        return
+      }
+      const known = index.find((s) => itemKey(s.name) === itemKey(r.name))
+      const existing = items.find((i) => itemKey(i.name) === itemKey(r.name))
+      const name = known?.name ?? r.name
+      onAdd({
+        name,
+        category: known?.category ?? r.category,
+        aisle: known?.aisle ?? '',
+        store: known?.store ?? '',
+        price: r.price,
+        quantity: '',
+        note: r.brand,
+      })
+      if (existing) {
+        const changes: Partial<Item> = {}
+        if (r.price != null && r.price !== existing.price) changes.price = r.price
+        if (r.brand && !existing.note) changes.note = r.brand
+        if (Object.keys(changes).length) updateItem(list, current, existing, changes)
+      } else {
+        logPrice(list.id, current, name, r.price)
+      }
+    } catch (e) {
+      console.error(e)
+      flash(e instanceof Error && e.message ? e.message : "Couldn't read the photo")
+    } finally {
+      setReading(false)
+    }
+  }
+
   const changeMode = (m: GroupMode) => {
     setMode(m)
     write('groupMode', m)
@@ -320,7 +361,14 @@ export function ListView({
 
   return (
     <>
-      <AddItemBar index={index} items={items} onAdd={onAdd} onBulk={(t) => setBulkText(t)} />
+      <AddItemBar
+        index={index}
+        items={items}
+        onAdd={onAdd}
+        onBulk={(t) => setBulkText(t)}
+        onPhoto={serverAvailable ? (p) => void addFromPhoto(p) : undefined}
+        reading={reading}
+      />
       <StorePicker stores={list.stores} current={current} onPick={setStore} onAdd={onManageStores} />
       <Usuals items={usuals} onAdd={addLearned} />
 
@@ -489,6 +537,9 @@ export function ListView({
           item={withAisle(editingItem)}
           stores={list.stores}
           currentStore={current}
+          priceHistory={
+            current ? learned.find((l) => l.key === itemKey(editingItem.name))?.priceLog?.[storeKey(current)] : undefined
+          }
           onSave={(changes) => updateItem(list, current, editingItem, changes)}
           onDelete={() => remove(editingItem)}
           onClose={() => setEditing(null)}

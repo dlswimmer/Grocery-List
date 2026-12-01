@@ -31,3 +31,19 @@ export async function krogerAisle(locationId: string, term: string, category = '
   )
   return (await call({ locationId, term, category })).data.result
 }
+
+export interface TagResult {
+  name: string
+  /** Brand and variety, e.g. "Tostitos Scoops" ("" if unclear). */
+  brand: string
+  price: number | null
+  category: string
+}
+
+/** Read a shelf tag or product photo (base64, no data: prefix). */
+export async function readTag(image: string, mediaType: string): Promise<TagResult | null> {
+  const call = httpsCallable<{ image: string; mediaType: string }, { result: TagResult | null }>(functions, 'readTag', {
+    timeout: 120_000,
+  })
+  return (await call({ image, mediaType })).data.result
+}
