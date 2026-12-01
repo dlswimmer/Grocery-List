@@ -94,14 +94,16 @@ they stay inside its free monthly allowance.
    npm run deploy        # builds, then deploys Hosting + Firestore rules
    ```
 
-   The app is then live at <https://dlswimmer.web.app> (the `site` in
-   [`firebase.json`](firebase.json); create it under Hosting → *Add another site*).
+   The app is then live at <https://groceries.dlswimmer.com>, a custom domain on
+   the `dlswimmer` Hosting site (the `site` in [`firebase.json`](firebase.json);
+   also reachable at <https://dlswimmer.web.app>). The domain's CNAME in
+   Cloudflare must stay *DNS only*, not proxied.
    Sign-in runs on that same domain (`VITE_FIREBASE_AUTH_DOMAIN`), which keeps
    Google sign-in working in Safari. For that, add
-   `https://dlswimmer.web.app/__/auth/handler` to the *Authorized redirect URIs*
+   `https://groceries.dlswimmer.com/__/auth/handler` to the *Authorized redirect URIs*
    of the "Web client (auto created by Google Service)" at
    <https://console.cloud.google.com/apis/credentials?project=grocery-list-d23bc>,
-   and `dlswimmer.web.app` under Authentication → Settings → Authorized domains.
+   and `groceries.dlswimmer.com` under Authentication → Settings → Authorized domains.
    Open it on each
    phone and use *Add to Home Screen* (Safari share menu on iPhone, ⋮ menu in
    Chrome on Android).

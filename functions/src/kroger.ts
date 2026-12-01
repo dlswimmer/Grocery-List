@@ -11,7 +11,7 @@ export * from './kroger-api.js'
  * bots, including Node's default "node" User-Agent, so identify the app.
  */
 export const BASE_HEADERS = {
-  'User-Agent': 'Mozilla/5.0 (compatible; GroceryList/1.0; +https://dlswimmer.web.app)',
+  'User-Agent': 'Mozilla/5.0 (compatible; GroceryList/1.0; +https://groceries.dlswimmer.com)',
   Accept: 'application/json',
   'Accept-Language': 'en-US,en;q=0.9',
 }
