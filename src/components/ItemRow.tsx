@@ -5,8 +5,8 @@ import type { Item } from '../types'
 const THRESHOLD = 90 // px of horizontal drag that commits a swipe
 
 /**
- * One list item. Tap (or swipe right) to check it off, swipe left to delete,
- * ⋯ to edit.
+ * One list item. Tap the circle (or swipe either way) to put it in the cart;
+ * tap the item to see and edit its details.
  */
 export function ItemRow({
   item,
@@ -15,7 +15,6 @@ export function ItemRow({
   addedBy,
   onToggle,
   onEdit,
-  onDelete,
 }: {
   item: Item
   showAisle: boolean
@@ -24,7 +23,6 @@ export function ItemRow({
   addedBy?: string
   onToggle: () => void
   onEdit: () => void
-  onDelete: () => void
 }) {
   const [dx, setDx] = useState(0)
   const start = useRef<{ x: number; y: number; id: number } | null>(null)
@@ -59,12 +57,11 @@ export function ItemRow({
     if (!committed) return
     suppressClick.current = true
     setTimeout(() => (suppressClick.current = false), 50)
-    if (dx > THRESHOLD) onToggle()
-    else if (dx < -THRESHOLD) onDelete()
+    if (Math.abs(dx) > THRESHOLD) onToggle()
     setDx(0)
   }
 
-  const action = dx > 0 ? (item.checked ? 'Put back' : 'Got it') : 'Delete'
+  const action = item.checked ? 'Put back' : 'Got it'
 
   return (
     <li className={`item ${item.checked ? 'checked' : ''}`}>
@@ -86,13 +83,20 @@ export function ItemRow({
         }}
       >
         <button
-          className="item-main"
+          className="check-btn"
           onClick={() => !suppressClick.current && onToggle()}
           aria-pressed={item.checked}
+          aria-label={item.checked ? `Put ${item.name} back on the list` : `Got ${item.name}`}
         >
           <span className="check" aria-hidden>
             {item.checked ? '✓' : ''}
           </span>
+        </button>
+        <button
+          className="item-main"
+          onClick={() => !suppressClick.current && onEdit()}
+          aria-label={`${item.name}: details`}
+        >
           <span className="item-text">
             <span className="item-name">
               {item.quantity && <span className="qty">{item.quantity}</span>}
@@ -112,9 +116,6 @@ export function ItemRow({
             )}
           </span>
           {typeof item.price === 'number' && <span className="item-price">{formatPrice(item.price)}</span>}
-        </button>
-        <button className="icon-btn edit" onClick={onEdit} aria-label={`Edit ${item.name}`}>
-          ⋯
         </button>
       </div>
     </li>

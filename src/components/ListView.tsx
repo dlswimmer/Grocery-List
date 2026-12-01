@@ -288,7 +288,6 @@ export function ListView({
       addedBy={item.addedBy !== uid ? item.addedByName : undefined}
       onToggle={() => toggle(item)}
       onEdit={() => setEditing(item.id)}
-      onDelete={() => remove(item)}
     />
   )
 

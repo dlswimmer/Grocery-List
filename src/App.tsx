@@ -171,7 +171,7 @@ function DemoWelcome() {
       <strong>Our grocery list, on both phones</strong>
       <ul>
         <li>Tap the store you're at, and the list sorts itself by that store's aisles.</li>
-        <li>Tap or swipe right to check something off. Swipe left to delete.</li>
+        <li>Swipe an item (or tap its circle) to put it in the cart. Tap it for details, or to delete it.</li>
         <li>Type "2 milk", tap a Usual (a dot means you're about due), or paste a recipe's ingredients.</li>
         <li>What one of us adds shows up on the other's phone right away. Watch for David adding something.</li>
       </ul>

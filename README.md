@@ -24,7 +24,7 @@ keeps working with bad signal in the store.
 
 - **Optional prices.** Give an item a price and it's remembered per store. The
   list shows an estimated total for what's left and what's in the cart.
-- **Quick to use.** Swipe right to check off, swipe left to delete (with undo).
+- **Quick to use.** Swipe an item either way (or tap its circle) to put it in the cart. Tap an item for its details, where you can also delete it (with undo).
   "Usuals" re-add things you buy often in one tap. Check off something whose
   aisle isn't known at your store and the app asks where it was (skippable).
   The screen stays on while you're shopping (a store is picked).
