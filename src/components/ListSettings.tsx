@@ -47,7 +47,7 @@ export function ListSettings({
   const share = async () => {
     const value = normalizeEmail(invite)
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(value)) {
-      setError('Enter the Google email address of the person to share with.')
+      setError('Enter the email address of the person to share with.')
       return
     }
     setError(null)
@@ -161,7 +161,7 @@ export function ListSettings({
             type="email"
             value={invite}
             onChange={(e) => setInvite(e.target.value)}
-            placeholder="Their Google email"
+            placeholder="Their email"
             aria-label="Email to share with"
             autoCapitalize="off"
           />
@@ -170,7 +170,7 @@ export function ListSettings({
           </button>
         </form>
         <p className="muted small">
-          They'll see this list as soon as they sign in with that Google account. Use Send invite to
+          They'll see this list as soon as they sign in with that email. Use Send invite to
           text them the link and how to install it.
         </p>
         {sent && <p className="muted small">{sent}</p>}
