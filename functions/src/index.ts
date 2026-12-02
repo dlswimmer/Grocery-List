@@ -7,6 +7,7 @@ import { BASE_HEADERS, findStores, KrogerError, lookupAisle, resetTokenCache, to
 import { firstName, headingOutMessage, notifyMembers } from './push.js'
 import Anthropic from '@anthropic-ai/sdk'
 import { MEDIA_TYPES, readShelfTag, type MediaType } from './shelf-tag.js'
+import { readReceiptPhotos } from './receipt.js'
 import { countPhoto, DAILY_PHOTO_CAP } from './usage.js'
 export {
   adminStats,
@@ -167,6 +168,48 @@ export const readTag = onCall({ timeoutSeconds: 120 }, async (req) => {
     if (e instanceof Anthropic.RateLimitError) throw new HttpsError('resource-exhausted', 'Too many photos at once. Try again in a minute.')
     if (e instanceof Anthropic.AuthenticationError) throw new HttpsError('failed-precondition', 'That Claude API key was refused. Check it in Your lists → Photo reading.')
     throw new HttpsError('unavailable', "Couldn't read the photo. Try again.")
+  }
+})
+
+/**
+ * Read a store receipt (1 to 3 photos of the same receipt) and match its lines
+ * to names on the list. Each photo counts against the key's daily cap.
+ */
+export const readReceipt = onCall({ timeoutSeconds: 180, memory: '512MiB' }, async (req) => {
+  await requireInvited(req.auth)
+  const listId = String(req.data?.listId ?? '')
+  if (!/^[\w-]{1,40}$/.test(listId)) throw new HttpsError('invalid-argument', 'Missing list.')
+  const { key: apiKey, payer } = await photoKey(req.auth!.uid, req.auth!.token.email!.toLowerCase(), listId)
+  const raw = Array.isArray(req.data?.images) ? (req.data.images as unknown[]) : []
+  const images = raw.slice(0, 3).map((i) => {
+    const { data, mediaType } = (i ?? {}) as { data?: unknown; mediaType?: unknown }
+    return { data: String(data ?? ''), mediaType: String(mediaType ?? '') as MediaType }
+  })
+  if (!images.length || images.some((i) => !MEDIA_TYPES.includes(i.mediaType) || !i.data || !/^[A-Za-z0-9+/=]+$/.test(i.data))) {
+    throw new HttpsError('invalid-argument', 'Missing photo.')
+  }
+  if (images.some((i) => i.data.length > 4_000_000) || images.reduce((n, i) => n + i.data.length, 0) > 9_000_000) {
+    throw new HttpsError('invalid-argument', 'Those photos are too large.')
+  }
+  const strings = (v: unknown, max: number, len: number) =>
+    (Array.isArray(v) ? v : []).map((x) => String(x ?? '').trim().slice(0, len)).filter(Boolean).slice(0, max)
+  const names = [...new Set(strings(req.data?.names, 400, 80))]
+  const stores = strings(req.data?.stores, 20, 60)
+  for (let n = 0; n < images.length; n++) {
+    if (!(await countPhoto(payer))) {
+      throw new HttpsError('resource-exhausted', `That Claude key has read ${DAILY_PHOTO_CAP} photos today, the daily limit. Try again tomorrow.`)
+    }
+  }
+  try {
+    const result = await readReceiptPhotos(new Anthropic({ apiKey }), images, names, stores)
+    if (!result) await bump({ photoNone: 1 }).catch(() => undefined)
+    return { result }
+  } catch (e) {
+    console.error('Reading receipt failed', e)
+    await bump({ photoFailed: 1 }).catch(() => undefined)
+    if (e instanceof Anthropic.RateLimitError) throw new HttpsError('resource-exhausted', 'Too many photos at once. Try again in a minute.')
+    if (e instanceof Anthropic.AuthenticationError) throw new HttpsError('failed-precondition', 'That Claude API key was refused. Check it in Your lists → Photo reading.')
+    throw new HttpsError('unavailable', "Couldn't read the receipt. Try again.")
   }
 })
 

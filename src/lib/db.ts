@@ -15,12 +15,14 @@ import {
   writeBatch,
 } from 'firebase/firestore'
 import { db } from '../firebase'
-import type { GroceryList, Item } from '../types'
+import type { GroceryList, Item, LearnedItem } from '../types'
+import { receiptId } from './receipt'
 import { itemKey, normalizeEmail, storeKey } from './text'
 
 export const listsCol = () => collection(db, 'lists')
 export const itemsCol = (listId: string) => collection(db, 'lists', listId, 'items')
 export const catalogCol = (listId: string) => collection(db, 'lists', listId, 'catalog')
+export const receiptsCol = (listId: string) => collection(db, 'lists', listId, 'receipts')
 
 export async function createList(name: string, stores: string[], uid: string, email: string) {
   const ref = await addDoc(listsCol(), {
@@ -268,4 +270,53 @@ export async function clearChecked(listId: string, items: Item[]) {
   const batch = writeBatch(db)
   for (const i of items.filter((i) => i.checked)) batch.delete(doc(itemsCol(listId), i.id))
   await batch.commit()
+}
+
+export interface ReceiptSave {
+  store: string
+  /** When it was bought (ms since epoch). */
+  date: number
+  total: number
+  /** price = for one item. */
+  lines: { name: string; category: string; price: number }[]
+}
+
+/**
+ * Save the prices from a scanned receipt at a store: each item's latest price
+ * and price history, prices on the list, and the receipt itself for spend.
+ */
+export async function saveReceipt(listId: string, uid: string, items: Item[], learned: LearnedItem[], r: ReceiptSave) {
+  const sk = storeKey(r.store)
+  const known = new Set(learned.map((l) => l.key))
+  const batch = writeBatch(db)
+  for (const line of r.lines) {
+    const key = itemKey(line.name)
+    if (!key) continue
+    batch.set(
+      doc(catalogCol(listId), key),
+      {
+        key,
+        ...(known.has(key) ? {} : { name: line.name.trim(), category: line.category }),
+        prices: { [sk]: line.price },
+        priceLog: { [sk]: arrayUnion({ p: line.price, at: r.date }) },
+      },
+      { merge: true },
+    )
+    for (const i of items.filter((i) => itemKey(i.name) === key && typeof i.price === 'number' && i.price !== line.price)) {
+      batch.update(doc(itemsCol(listId), i.id), { price: line.price })
+    }
+  }
+  batch.set(doc(receiptsCol(listId), receiptId(r.store, r.date, r.total)), {
+    store: r.store,
+    date: r.date,
+    total: r.total,
+    items: r.lines.map((l) => ({ name: l.name.trim(), price: l.price })),
+    scannedBy: uid,
+    createdAt: serverTimestamp(),
+  })
+  await batch.commit()
+}
+
+export function deleteReceipt(listId: string, id: string) {
+  return deleteDoc(doc(receiptsCol(listId), id))
 }

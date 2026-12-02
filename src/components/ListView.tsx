@@ -8,13 +8,14 @@ import {
   learnAisle,
   logPrice,
   recordPurchase,
+  saveReceipt,
   setChecked,
   setWalkOrder,
   clearWalkOrder,
   saveWalkLearned,
   updateItem,
 } from '../lib/db'
-import { krogerAisle, photoAvailable, readTag, serverAvailable } from '../lib/server'
+import { krogerAisle, photoAvailable, readReceipt, readTag, serverAvailable, type ReceiptResult } from '../lib/server'
 import { shrinkPhoto } from '../lib/photo'
 import { sendHeadingOut } from '../lib/push'
 import { groupItems, sectionOf, type GroupMode } from '../lib/group'
@@ -28,6 +29,8 @@ import { AislePrompt } from './AislePrompt'
 import { BulkAddSheet } from './BulkAddSheet'
 import { WalkOrderSheet } from './WalkOrderSheet'
 import { HistorySheet } from './HistorySheet'
+import { ReceiptSheet } from './ReceiptSheet'
+import { SpendingSheet } from './SpendingSheet'
 import { rhythm } from '../lib/history'
 import { learnedOrder, learnFromTrip, loadTrip, recordCheck, saveTrip } from '../lib/walk'
 import type { Matched } from '../lib/ingredients'
@@ -79,6 +82,11 @@ export function ListView({
   const [bulkText, setBulkText] = useState<string | null>(null)
   const [arranging, setArranging] = useState(false)
   const [showHistory, setShowHistory] = useState(false)
+  const [showSpending, setShowSpending] = useState(false)
+  // Receipt photos read so far (a long receipt can take a few), and what Claude read.
+  const [receipt, setReceipt] = useState<{ photos: { data: string; mediaType: string }[]; result: ReceiptResult } | null>(null)
+  const [scanning, setScanning] = useState(false)
+  const receiptRef = useRef<HTMLInputElement>(null)
   // Stores this phone already sent "heading to" for, so it's one tap per trip.
   const [toldFor, setToldFor] = useState<string | null>(null)
 
@@ -354,6 +362,38 @@ export function ListView({
     }
   }
 
+  /** Read a receipt photo (with any earlier photos of the same receipt) and show what was found. */
+  const scanReceipt = async (photo: File) => {
+    const earlier = receipt?.photos ?? []
+    setScanning(true)
+    setToast({ text: 'Reading the receipt… this takes about half a minute' })
+    try {
+      const shrunk = await shrinkPhoto(photo, 2576)
+      const photos = [...earlier, shrunk].slice(-3)
+      // Names to match against: what's in the cart first, then the list, then everything learned.
+      const names = [
+        ...done.map((i) => i.name),
+        ...open.map((i) => i.name),
+        ...[...learned].sort((a, b) => (b.useCount ?? 0) - (a.useCount ?? 0)).map((l) => l.name),
+      ]
+      const unique = [...new Map(names.map((n) => [itemKey(n), n])).values()].slice(0, 400)
+      const result = await readReceipt(photos, list.id, unique, list.stores)
+      setToast(null)
+      if (!result) {
+        flash(earlier.length ? "Couldn't read that photo. The first part is still here." : "Couldn't find a receipt in that photo")
+        return
+      }
+      setShowSpending(false)
+      setReceipt({ photos, result })
+    } catch (e) {
+      console.error(e)
+      flash(e instanceof Error && e.message ? e.message : "Couldn't read the receipt")
+    } finally {
+      setScanning(false)
+    }
+  }
+  const pickReceiptPhoto = () => receiptRef.current?.click()
+
   const changeMode = (m: GroupMode) => {
     setMode(m)
     write('groupMode', m)
@@ -471,6 +511,11 @@ export function ListView({
               {showCart ? '▾' : '▸'} In the cart ({done.length})
               {cart.priced > 0 && ` · ${formatPrice(cart.total)}`}
             </button>
+            {canPhoto && (
+              <button className="btn small" onClick={pickReceiptPhoto} disabled={scanning} title="Scan the receipt to save prices">
+                {scanning ? 'Reading…' : '📷 Receipt'}
+              </button>
+            )}
             <ConfirmButton
               className="btn small"
               confirmLabel={`Clear ${done.length}?`}
@@ -491,7 +536,59 @@ export function ListView({
         <button className="link" onClick={() => setShowHistory(true)}>
           Purchase history
         </button>
+        {' · '}
+        <button className="link" onClick={() => setShowSpending(true)}>
+          Spending
+        </button>
       </p>
+
+      <input
+        ref={receiptRef}
+        type="file"
+        accept="image/*"
+        capture="environment"
+        hidden
+        onChange={(e) => {
+          const file = e.target.files?.[0]
+          e.target.value = ''
+          if (file) void scanReceipt(file)
+        }}
+      />
+
+      {showSpending && (
+        <SpendingSheet
+          listId={list.id}
+          stores={list.stores}
+          learned={learned}
+          onScan={canPhoto ? pickReceiptPhoto : undefined}
+          onClose={() => setShowSpending(false)}
+        />
+      )}
+
+      {receipt && (
+        <ReceiptSheet
+          key={receipt.photos.length}
+          result={receipt.result}
+          stores={list.stores}
+          current={current}
+          learned={learned}
+          inCart={new Set(done.map((i) => itemKey(i.name)))}
+          onMorePhotos={receipt.photos.length < 3 && !scanning ? pickReceiptPhoto : undefined}
+          onSave={(r, ups) => {
+            setReceipt(null)
+            saveReceipt(list.id, uid, items, learned, r).then(
+              () =>
+                flash(
+                  `Saved ${r.lines.length} price${r.lines.length === 1 ? '' : 's'} at ${r.store}` +
+                    (ups ? ` · ${ups} went up` : ''),
+                  { label: 'Spending', run: () => { setToast(null); setShowSpending(true) } },
+                ),
+              (e: Error) => flash(e.message || "Couldn't save the prices"),
+            )
+          }}
+          onClose={() => setReceipt(null)}
+        />
+      )}
 
       {showHistory && (
         <HistorySheet

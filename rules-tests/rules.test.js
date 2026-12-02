@@ -138,6 +138,14 @@ describe('items and catalog', () => {
   it('items need a name', async () => {
     await assertFails(setDoc(doc(as(WIFE), 'lists/home/items/blank'), { name: '' }))
   })
+  it('members can save and remove receipts; others cannot see them', async () => {
+    const r = { store: 'Costco', date: 1764600000000, total: 123.45, items: [{ name: 'Milk', price: 3.29 }], scannedBy: 'x' }
+    await assertSucceeds(setDoc(doc(as(WIFE), 'lists/home/receipts/r1'), r))
+    await assertFails(setDoc(doc(as(WIFE), 'lists/home/receipts/r2'), { ...r, total: 'lots' }))
+    await assertFails(getDoc(doc(as(STRANGER), 'lists/home/receipts/r1')))
+    await assertFails(setDoc(doc(as(STRANGER), 'lists/home/receipts/r3'), r))
+    await assertSucceeds(deleteDoc(doc(as(WIFE), 'lists/home/receipts/r1')))
+  })
 })
 
 describe('push tokens', () => {

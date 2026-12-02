@@ -76,3 +76,15 @@ export interface LearnedItem {
   price?: number | null
   barcode?: string | null
 }
+
+/** lists/{listId}/receipts/{id}: a scanned receipt, for spend per store. */
+export interface Receipt {
+  id: string
+  store: string
+  /** When it was bought (ms since epoch). */
+  date: number
+  /** Amount paid, including tax (or the sum of the lines when the total wasn't readable). */
+  total: number
+  items: { name: string; price: number }[]
+  scannedBy: string
+}

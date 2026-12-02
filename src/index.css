@@ -291,3 +291,22 @@ textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
 .feedback li { align-items: flex-start; white-space: pre-wrap; }
 .key-help summary { cursor: pointer; font-size: 0.9rem; color: var(--accent); }
 .key-help ol { margin: 6px 0 0; padding-left: 20px; display: grid; gap: 4px; }
+
+/* Receipt scanning */
+.receipt-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.receipt-head select { width: auto; }
+.receipt-lines { list-style: none; margin: 0 0 12px; padding: 0; }
+.receipt-lines li { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-top: 1px solid var(--border); }
+.receipt-lines li:first-child { border-top: none; }
+.receipt-lines li.skipped { opacity: 0.45; }
+.receipt-lines input[type='checkbox'] { width: 22px; height: 22px; flex-shrink: 0; }
+.receipt-text { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.receipt-name { border: none; background: none; padding: 2px 0; min-height: 0; font-size: 1rem; color: inherit; }
+.receipt-price { display: flex; flex-direction: column; align-items: flex-end; flex-shrink: 0; font-variant-numeric: tabular-nums; }
+.price-up { color: var(--danger); font-size: 0.8rem; }
+.price-down { color: var(--accent); font-size: 0.8rem; }
+.receipt-save { width: 100%; }
+.spend-month h3 { display: flex; justify-content: space-between; font-size: 1rem; margin: 16px 0 4px; }
+.cart-header { gap: 6px; }
+.cart-header .link { margin-right: auto; }
+.cart-header .btn { white-space: nowrap; flex-shrink: 0; }

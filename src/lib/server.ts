@@ -57,6 +57,41 @@ export async function readTag(image: string, mediaType: string, listId: string):
   return (await call({ image, mediaType, listId })).data.result
 }
 
+export interface ReceiptLine {
+  /** As printed, e.g. "GV WHL MLK 1G". */
+  text: string
+  /** A name from the list when onList, else a general name. */
+  name: string
+  onList: boolean
+  quantity: number
+  /** Dollars paid for the whole line. */
+  price: number
+  category: string
+}
+
+export interface ReceiptResult {
+  /** Store name as printed. */
+  store: string
+  /** YYYY-MM-DD, or "". */
+  date: string
+  total: number | null
+  lines: ReceiptLine[]
+}
+
+/** Read a receipt (1 to 3 photos) and match its lines to `names` from the list. */
+export async function readReceipt(
+  images: { data: string; mediaType: string }[],
+  listId: string,
+  names: string[],
+  stores: string[],
+): Promise<ReceiptResult | null> {
+  const call = httpsCallable<
+    { images: { data: string; mediaType: string }[]; listId: string; names: string[]; stores: string[] },
+    { result: ReceiptResult | null }
+  >(functions, 'readReceipt', { timeout: 180_000 })
+  return (await call({ images, listId, names, stores })).data.result
+}
+
 export interface AdminUser {
   email: string
   admin: boolean
