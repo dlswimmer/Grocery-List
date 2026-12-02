@@ -164,7 +164,7 @@ function FirstList({ email, onCreate }: { email: string; onCreate: (name: string
           List name
           <input value={name} onChange={(e) => setName(e.target.value)} />
         </label>
-        <span className="small">Where do you shop? Aisles are remembered for each store.</span>
+        <span className="small">Where do you shop? Tap any that apply, or skip this. You can add stores later.</span>
         <div className="store-picker wrap">
           {COMMON_STORES.map((s) => (
             <button

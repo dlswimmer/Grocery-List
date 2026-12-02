@@ -283,3 +283,7 @@ textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
 .admin-meta { display: block; }
 .admin-users li { align-items: flex-start; }
 .sign-in-email { width: 100%; max-width: 360px; text-align: left; }
+
+.welcome-steps { padding-left: 1.3rem; display: flex; flex-direction: column; gap: 14px; margin: 0 0 14px; font-size: 1.05rem; line-height: 1.4; }
+.more-options { margin-top: 12px; }
+.more-options summary { cursor: pointer; padding: 10px 0; font-weight: 600; }
