@@ -8,9 +8,9 @@ import {
   type Query,
   type QuerySnapshot,
 } from 'firebase/firestore'
-import { catalogCol, itemsCol, listsCol } from '../lib/db'
+import { catalogCol, itemsCol, listsCol, receiptsCol } from '../lib/db'
 import { normalizeEmail } from '../lib/text'
-import type { GroceryList, Item, LearnedItem } from '../types'
+import type { GroceryList, Item, LearnedItem, Receipt } from '../types'
 
 export function useLists(email: string | null) {
   const [lists, setLists] = useState<GroceryList[] | null>(null)
@@ -85,4 +85,22 @@ export function useLearned(listId: string | null) {
     )
   }, [listId])
   return learned
+}
+
+/** Scanned receipts, newest first. Only listened to while shown. */
+export function useReceipts(listId: string | null) {
+  const [receipts, setReceipts] = useState<Receipt[]>([])
+  useEffect(() => {
+    setReceipts([])
+    if (!listId) return
+    return listen(query(receiptsCol(listId), orderBy('date', 'desc')), (snap) =>
+      setReceipts(
+        snap.docs.map((d) => {
+          const r = d.data() as Partial<Receipt>
+          return { ...r, items: r.items ?? [], id: d.id } as Receipt
+        }),
+      ),
+    )
+  }, [listId])
+  return receipts
 }

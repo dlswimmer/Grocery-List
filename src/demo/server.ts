@@ -1,4 +1,4 @@
-import type { AdminStats, AisleResult, KrogerStore, RequestStatus, TagResult, TrackReport } from '../lib/server'
+import type { AdminStats, AisleResult, KrogerStore, ReceiptResult, RequestStatus, TagResult, TrackReport } from '../lib/server'
 
 // The demo has no server; King Soopers aisles in the demo are sample data.
 export const serverAvailable = false
@@ -9,6 +9,15 @@ export async function krogerAisle(_locationId: string, _term: string, _category 
   return null
 }
 export async function readTag(_image: string, _mediaType: string, _listId: string): Promise<TagResult | null> {
+  return null
+}
+
+export async function readReceipt(
+  _images: { data: string; mediaType: string }[],
+  _listId: string,
+  _names: string[],
+  _stores: string[],
+): Promise<ReceiptResult | null> {
   return null
 }
 

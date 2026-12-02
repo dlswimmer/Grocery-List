@@ -123,6 +123,17 @@ service cloud.firestore {
       match /catalog/{key} {
         allow read, write: if memberOfList(listId);
       }
+
+      // Scanned receipts, for spend per store.
+      match /receipts/{receiptId} {
+        allow read, delete: if memberOfList(listId);
+        allow create, update: if memberOfList(listId)
+          && request.resource.data.store is string
+          && request.resource.data.date is number
+          && request.resource.data.total is number
+          && request.resource.data.items is list
+          && request.resource.data.items.size() <= 300;
+      }
     }
   }
 }

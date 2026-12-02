@@ -1,5 +1,6 @@
-import type { GroceryList, Item } from '../types'
-import type { ItemFacts } from '../lib/db'
+import type { GroceryList, Item, LearnedItem } from '../types'
+import type { ItemFacts, ReceiptSave } from '../lib/db'
+import { receiptId } from '../lib/receipt'
 import { itemKey, normalizeEmail, storeKey } from '../lib/text'
 import { newId, update } from './store'
 
@@ -205,5 +206,31 @@ export function deleteItem(listId: string, itemId: string) {
 export async function clearChecked(listId: string, _items: Item[]) {
   update((s) => {
     s.items[listId] = (s.items[listId] ?? []).filter((i) => !i.checked)
+  })
+}
+
+export async function saveReceipt(listId: string, uid: string, _items: Item[], _learned: LearnedItem[], r: ReceiptSave) {
+  const sk = storeKey(r.store)
+  update((s) => {
+    const cat = (s.catalog[listId] ??= {})
+    for (const line of r.lines) {
+      const key = itemKey(line.name)
+      if (!key) continue
+      const e = (cat[key] ??= { key, name: line.name.trim(), category: line.category, aisles: {}, useCount: 0 })
+      e.prices = { ...e.prices, [sk]: line.price }
+      e.priceLog = { ...e.priceLog, [sk]: [...(e.priceLog?.[sk] ?? []), { p: line.price, at: r.date }] }
+      for (const i of s.items[listId] ?? []) if (itemKey(i.name) === key && typeof i.price === 'number') i.price = line.price
+    }
+    const id = receiptId(r.store, r.date, r.total)
+    ;((s.receipts ??= {})[listId] ??= {})[id] = {
+      id, store: r.store, date: r.date, total: r.total, scannedBy: uid,
+      items: r.lines.map((l) => ({ name: l.name.trim(), price: l.price })),
+    }
+  })
+}
+
+export async function deleteReceipt(listId: string, id: string) {
+  update((s) => {
+    delete s.receipts?.[listId]?.[id]
   })
 }
