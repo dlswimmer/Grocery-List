@@ -6,7 +6,7 @@ import type { GroceryList } from '../types'
 import { ConfirmButton } from './ConfirmButton'
 import { KrogerLink } from './KrogerLink'
 import { NotificationToggle } from './NotificationToggle'
-import { serverAvailable } from '../lib/server'
+import { requestInvite, serverAvailable } from '../lib/server'
 import { Sheet } from './Sheet'
 
 export function ListSettings({
@@ -25,6 +25,7 @@ export function ListSettings({
   const [invite, setInvite] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [sent, setSent] = useState<string | null>(null)
+  const [notIn, setNotIn] = useState<string | null>(null)
   const isOwner = list.ownerId === uid
   const me = normalizeEmail(email)
 
@@ -53,9 +54,10 @@ export function ListSettings({
     try {
       await addMember(list.id, value, email)
     } catch {
-      setError(`${value} isn't using the app yet. Only the app's admin can invite new people; ask them to invite ${value} first.`)
+      setNotIn(value)
       return
     }
+    setNotIn(null)
     setInvite('')
     void sendInvite(value)
   }
@@ -172,6 +174,29 @@ export function ListSettings({
           text them the link and how to install it.
         </p>
         {sent && <p className="muted small">{sent}</p>}
+        {notIn && (
+          <div className="notice">
+            <p className="small">
+              {notIn} isn't using the app yet, and only the app's admin can let new people in.
+            </p>
+            {serverAvailable && (
+              <button
+                className="btn small"
+                onClick={() =>
+                  void requestInvite(notIn).then(
+                    () => {
+                      setSent(`Asked the admin to invite ${notIn}. Share the list again once they're in.`)
+                      setNotIn(null)
+                    },
+                    (e: Error) => setError(e.message),
+                  )
+                }
+              >
+                Ask the admin to invite them
+              </button>
+            )}
+          </div>
+        )}
         {error && <p className="error">{error}</p>}
 
         <h3>Notifications</h3>

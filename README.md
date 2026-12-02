@@ -140,8 +140,13 @@ Firestore console (Firestore Database → Data → *Start collection*):
 - Document ID: your Google email, all lowercase
 - Field: `invitedBy` (string) = `admin`
 
-People added this way are admins: they invite everyone else (Your lists →
-*Invite someone to the app*, or by sharing a list with them). To remove
+People added this way are admins. Admins get Your lists → *Admin*: everyone in
+the app with general usage (lists, last active, photos read; never list
+contents), invite requests to approve or decline, inviting people, and removing
+someone (off every list, sign-in turned off, saved key deleted). Anyone else can
+ask the admin to invite someone, and a person who signs in without an invite
+can ask for themselves; admins get a notification. Each saved Claude key can
+read 40 photos a day. To remove
 someone, delete their `allowedUsers` document and remove them from your lists.
 
 ### Security rules
