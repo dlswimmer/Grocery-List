@@ -149,6 +149,14 @@ can ask for themselves; admins get a notification. Each saved Claude key can
 read 40 photos a day. To remove
 someone, delete their `allowedUsers` document and remove them from your lists.
 
+### Email sign-in (no Google account needed)
+
+People can also sign in with a one-time link emailed to them. Turn it on once
+in Firebase → Authentication → Sign-in method → Add new provider →
+*Email/Password*, and enable **Email link (passwordless sign-in)**. Invites work
+the same way, by email address. On an installed iPhone app, people paste the
+link from the email into the sign-in screen.
+
 ### Security rules
 
 [`firestore.rules`](firestore.rules) gives access only to signed-in Google
