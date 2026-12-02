@@ -197,12 +197,33 @@ export function ListMenu({
           >
             <h3>Photo reading</h3>
             <p className="muted small">
-              📷 reads shelf tags with a Claude API key. Yours covers you and everyone on lists you own. Get one from{' '}
-              <a href="https://platform.claude.com" target="_blank" rel="noreferrer">
-                the Claude Console
-              </a>
-              . Only the server can read it once saved.
+              📷 reads shelf tags with a Claude API key. Yours covers you and everyone on lists you own. Each photo
+              costs about 1 to 3 cents, billed to the key's account. Only the server can read the key once it's saved.
             </p>
+            <details className="key-help">
+              <summary>How to get a key (about 5 minutes)</summary>
+              <ol className="muted small">
+                <li>
+                  Go to{' '}
+                  <a href="https://platform.claude.com" target="_blank" rel="noreferrer">
+                    platform.claude.com
+                  </a>{' '}
+                  and sign up. This is separate from a Claude.ai chat subscription.
+                </li>
+                <li>
+                  Open <strong>Billing</strong> and buy a small amount of credit. $5 covers a few hundred photos.
+                </li>
+                <li>
+                  Open <strong>Limits</strong> and set a monthly spend limit, such as $5, so it can never cost more.
+                  Turn off auto-reload if it's on.
+                </li>
+                <li>
+                  Open <strong>API keys</strong>, tap <strong>Create key</strong>, name it "Groceries", and copy it. It
+                  starts with sk-ant- and is shown only once.
+                </li>
+                <li>Paste it in the box below and tap Save.</li>
+              </ol>
+            </details>
             <div className="row">
               <input
                 type="password"
