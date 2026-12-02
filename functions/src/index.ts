@@ -119,6 +119,19 @@ async function photoKey(uid: string, email: string, listId: string): Promise<{ k
   )
 }
 
+/** Whether 📷 can be used on this list (a key is saved by you or the list's owner). */
+export const photoAvailable = onCall(async (req) => {
+  await requireInvited(req.auth)
+  const listId = String(req.data?.listId ?? '')
+  if (!/^[\w-]{1,40}$/.test(listId)) throw new HttpsError('invalid-argument', 'Missing list.')
+  try {
+    await photoKey(req.auth!.uid, req.auth!.token.email!.toLowerCase(), listId)
+    return { ok: true }
+  } catch {
+    return { ok: false }
+  }
+})
+
 /** Read a shelf tag or product photo: name, brand, price and section. */
 export const readTag = onCall({ timeoutSeconds: 120 }, async (req) => {
   await requireInvited(req.auth)

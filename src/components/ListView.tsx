@@ -14,7 +14,7 @@ import {
   saveWalkLearned,
   updateItem,
 } from '../lib/db'
-import { krogerAisle, readTag, serverAvailable } from '../lib/server'
+import { krogerAisle, photoAvailable, readTag, serverAvailable } from '../lib/server'
 import { shrinkPhoto } from '../lib/photo'
 import { sendHeadingOut } from '../lib/push'
 import { groupItems, sectionOf, type GroupMode } from '../lib/group'
@@ -298,6 +298,19 @@ export function ListView({
   }
 
   const [reading, setReading] = useState(false)
+  // Only show 📷 where a Claude key covers this list, so nobody is asked for one.
+  const [canPhoto, setCanPhoto] = useState(false)
+  useEffect(() => {
+    if (!serverAvailable) return
+    let live = true
+    photoAvailable(list.id).then(
+      (ok) => live && setCanPhoto(ok),
+      () => undefined,
+    )
+    return () => {
+      live = false
+    }
+  }, [list.id])
   /** Snap a shelf tag or product: add it with its price, brand in the note. */
   const addFromPhoto = async (photo: File) => {
     setReading(true)
@@ -368,7 +381,7 @@ export function ListView({
         items={items}
         onAdd={onAdd}
         onBulk={(t) => setBulkText(t)}
-        onPhoto={serverAvailable ? (p) => void addFromPhoto(p) : undefined}
+        onPhoto={canPhoto ? (p) => void addFromPhoto(p) : undefined}
         reading={reading}
       />
       <StorePicker stores={list.stores} current={current} onPick={setStore} onAdd={onManageStores} />
@@ -463,7 +476,7 @@ export function ListView({
                 void clearChecked(list.id, items)
               }}
             >
-              Clear
+              Clear cart
             </ConfirmButton>
           </div>
           {showCart && <ul className="items">{done.map((item) => row(withAisle(item), false))}</ul>}

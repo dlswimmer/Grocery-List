@@ -56,7 +56,7 @@ export function ListMenu({
 
   const saveKey = async () => {
     if (!/^sk-ant-\S{10,}$/.test(key.trim())) {
-      setNote('That doesn\'t look like a Claude API key (they start with sk-ant-).')
+      setNote("That doesn't look like a Claude API key (they start with sk-ant-).")
       return
     }
     try {
@@ -115,73 +115,78 @@ export function ListMenu({
           </button>
         </div>
       )}
-      {!isDemo && serverAvailable && !admin && (
-        <form
-          className="form"
-          onSubmit={(e) => {
-            e.preventDefault()
-            void invite()
-          }}
-        >
-          <h3>Ask to invite someone</h3>
-          <p className="muted small">The app's admin approves new people. Once they're in, you can share lists with them.</p>
-          <div className="row">
-            <input
-              type="email"
-              value={inviteEmail}
-              onChange={(e) => setInviteEmail(e.target.value)}
-              placeholder="Their Google email"
-              aria-label="Email to invite"
-              autoCapitalize="off"
-            />
-            <button className="btn primary" type="submit">
-              Ask
-            </button>
-          </div>
-        </form>
-      )}
       {!isDemo && serverAvailable && (
-        <form
-          className="form"
-          onSubmit={(e) => {
-            e.preventDefault()
-            void saveKey()
-          }}
-        >
-          <h3>Photo reading</h3>
-          <p className="muted small">
-            📷 reads shelf tags with a Claude API key. Yours covers you and everyone on lists you own. Get one from{' '}
-            <a href="https://platform.claude.com" target="_blank" rel="noreferrer">
-              the Claude Console
-            </a>
-            . Only the server can read it once saved.
-          </p>
-          <div className="row">
-            <input
-              type="password"
-              value={key}
-              onChange={(e) => setKey(e.target.value)}
-              placeholder="sk-ant-…"
-              aria-label="Your Claude API key"
-              autoComplete="off"
-            />
-            <button className="btn" type="submit" disabled={!key.trim()}>
-              Save
-            </button>
-          </div>
-          <button
-            type="button"
-            className="btn small"
-            onClick={() =>
-              void removeMyClaudeKey(uid).then(
-                () => setNote('Your key is removed.'),
-                (e: Error) => setNote(e.message),
-              )
-            }
+        <details className="more-options">
+          <summary>More options</summary>
+          {!admin && (
+            <form
+              className="form"
+              onSubmit={(e) => {
+                e.preventDefault()
+                void invite()
+              }}
+            >
+              <h3>Ask to invite someone</h3>
+              <p className="muted small">
+                The app's admin approves new people. Once they're in, you can share lists with them.
+              </p>
+              <div className="row">
+                <input
+                  type="email"
+                  value={inviteEmail}
+                  onChange={(e) => setInviteEmail(e.target.value)}
+                  placeholder="Their Google email"
+                  aria-label="Email to invite"
+                  autoCapitalize="off"
+                />
+                <button className="btn primary" type="submit">
+                  Ask
+                </button>
+              </div>
+            </form>
+          )}
+          <form
+            className="form"
+            onSubmit={(e) => {
+              e.preventDefault()
+              void saveKey()
+            }}
           >
-            Remove my key
-          </button>
-        </form>
+            <h3>Photo reading</h3>
+            <p className="muted small">
+              📷 reads shelf tags with a Claude API key. Yours covers you and everyone on lists you own. Get one from{' '}
+              <a href="https://platform.claude.com" target="_blank" rel="noreferrer">
+                the Claude Console
+              </a>
+              . Only the server can read it once saved.
+            </p>
+            <div className="row">
+              <input
+                type="password"
+                value={key}
+                onChange={(e) => setKey(e.target.value)}
+                placeholder="sk-ant-…"
+                aria-label="Your Claude API key"
+                autoComplete="off"
+              />
+              <button className="btn" type="submit" disabled={!key.trim()}>
+                Save
+              </button>
+            </div>
+            <button
+              type="button"
+              className="btn small"
+              onClick={() =>
+                void removeMyClaudeKey(uid).then(
+                  () => setNote('Your key is removed.'),
+                  (e: Error) => setNote(e.message),
+                )
+              }
+            >
+              Remove my key
+            </button>
+          </form>
+        </details>
       )}
       {note && <p className="muted small">{note}</p>}
       <div className="actions">

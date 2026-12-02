@@ -25,34 +25,38 @@ export function Welcome() {
     }
   }
   return (
-    <Sheet title="Welcome" onClose={close}>
-      <ul className="welcome-tips">
+    <Sheet title="Welcome!" onClose={close}>
+      <ol className="welcome-steps">
         <li>
-          <strong>Add things</strong> by typing, like "2 milk". Suggestions fill in the section and aisle, and it
-          learns as you go.
+          <strong>Add something:</strong> type it in the box at the top, like <em>milk</em>, and tap <em>Add</em>.
         </li>
         <li>
-          <strong>Snap a shelf tag</strong> with 📷 to add an item with its price.
+          <strong>At the store:</strong> tap the store you're at. Things are sorted in the order you'll find them.
         </li>
         <li>
-          <strong>At the store,</strong> tap which store you're at. The list sorts itself by that store's aisles and
-          learns the order you walk.
+          <strong>Got it?</strong> Tap the circle next to it (or swipe it). It moves to your cart.
         </li>
         <li>
-          <strong>Swipe an item</strong> (or tap its circle) to put it in the cart. Tap it for details.
-        </li>
-        <li>
-          <strong>Share a list</strong> from ⚙︎ so everyone sees changes right away.
+          <strong>Done shopping:</strong> tap <em>Clear cart</em> at the bottom of the list.
         </li>
         {!isInstalled() && (
           <li>
-            <strong>Install it:</strong>{' '}
-            {isIos() ? 'tap Share, then Add to Home Screen.' : 'open the browser menu and choose Install app.'} It opens
-            like an app and can send notifications.
+            <strong>Keep it handy:</strong>{' '}
+            {isIos() ? (
+              <>
+                tap the <em>Share</em> button at the bottom of Safari, then <em>Add to Home Screen</em>.
+              </>
+            ) : (
+              <>
+                tap <em>⋮</em> in the browser, then <em>Install app</em>.
+              </>
+            )}{' '}
+            Then open it from your home screen like any app.
           </li>
         )}
-      </ul>
-      <button className="btn primary" onClick={close}>
+      </ol>
+      <p className="muted">Anything added by others shows up on your phone right away.</p>
+      <button className="btn primary big" onClick={close}>
         Got it
       </button>
     </Sheet>

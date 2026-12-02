@@ -93,3 +93,7 @@ export type RequestStatus = 'requested' | 'already-in' | 'already-requested'
 /** Ask the admin to invite `email` (or yourself, if you're not in yet). */
 export const requestInvite = (email = '', note = '') =>
   call<{ email: string; note: string }, { status: RequestStatus }>('requestInvite', { email, note })
+
+/** Whether 📷 works on this list (you or its owner saved a Claude key). */
+export const photoAvailable = async (listId: string) =>
+  (await call<{ listId: string }, { ok: boolean }>('photoAvailable', { listId })).ok

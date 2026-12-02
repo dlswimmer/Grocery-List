@@ -58,16 +58,20 @@ export async function promptInstall(): Promise<boolean> {
 /** The message sent to someone a list was shared with. */
 export function inviteText(listName: string, email: string, url: string) {
   return (
-    `I shared our "${listName}" grocery list with you. Open ${url} and sign in with Google as ${email}. ` +
-    `Then add it to your home screen: on iPhone tap Share, then Add to Home Screen; on Android tap ⋮, then Install app.`
+    `I shared our "${listName}" grocery list with you!\n\n` +
+    `1. Open ${url}\n` +
+    `2. Sign in with ${email} (tap "Sign in with Google", or "Sign in with email" and open the link it emails you).\n` +
+    `3. Put it on your home screen: on iPhone tap the Share button, then "Add to Home Screen". On Android tap ⋮, then "Install app".`
   )
 }
 
 /** The message sent to someone invited to the app (no list shared yet). */
 export function appInviteText(email: string, url: string) {
   return (
-    `I invited you to our grocery list app. Open ${url} and sign in with Google as ${email}. ` +
-    `Then add it to your home screen: on iPhone tap Share, then Add to Home Screen; on Android tap ⋮, then Install app.`
+    `I invited you to our grocery list app!\n\n` +
+    `1. Open ${url}\n` +
+    `2. Sign in with ${email} (tap "Sign in with Google", or "Sign in with email" and open the link it emails you).\n` +
+    `3. Put it on your home screen: on iPhone tap the Share button, then "Add to Home Screen". On Android tap ⋮, then "Install app".`
   )
 }
 

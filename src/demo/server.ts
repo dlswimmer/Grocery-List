@@ -27,3 +27,6 @@ export async function adminDeclineRequest(_email: string) {
 export async function requestInvite(_email = '', _note = ''): Promise<{ status: RequestStatus }> {
   return { status: 'requested' }
 }
+export async function photoAvailable(_listId: string) {
+  return false
+}
