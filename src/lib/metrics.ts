@@ -5,10 +5,11 @@
  */
 import { isInstalled } from './install'
 import { serverAvailable, track, type UsageEvents } from './server'
+import { VERSION } from '../data/changelog'
 
 declare const __APP_VERSION__: string | undefined
 /** The build this phone is running (the commit it was built from). */
-export const APP_VERSION = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : 'dev'
+export const APP_VERSION = `${VERSION} (${typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : 'dev'})`
 
 type Event = keyof UsageEvents
 let counts: Partial<Record<Event, number>> = {}

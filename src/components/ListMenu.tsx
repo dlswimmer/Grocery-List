@@ -8,6 +8,8 @@ import { AdminSheet } from './AdminSheet'
 import { normalizeEmail } from '../lib/text'
 import type { GroceryList } from '../types'
 import { Sheet } from './Sheet'
+import { WhatsNewSheet } from './WhatsNew'
+import { VERSION } from '../data/changelog'
 
 export function ListMenu({
   lists,
@@ -33,6 +35,7 @@ export function ListMenu({
   const me = currentEmail()
   const [admin, setAdmin] = useState(false)
   const [adminOpen, setAdminOpen] = useState(false)
+  const [newsOpen, setNewsOpen] = useState(false)
   useEffect(() => {
     if (!isDemo && me) void isAdmin(me).then(setAdmin)
   }, [me])
@@ -86,6 +89,7 @@ export function ListMenu({
     }
   }
 
+  if (newsOpen) return <WhatsNewSheet onClose={() => setNewsOpen(false)} />
   if (adminOpen) return <AdminSheet onClose={() => setAdminOpen(false)} />
 
   return (
@@ -254,7 +258,14 @@ export function ListMenu({
       )}
       {note && <p className="muted small">{note}</p>}
       <div className="actions">
-        <span className="muted small">{isDemo ? 'Demo mode' : `Signed in as ${currentEmail()}`}</span>
+        <span className="muted small">
+          {isDemo ? 'Demo mode' : `Signed in as ${currentEmail()}`}
+          <br />
+          Version {VERSION} ·{' '}
+          <button type="button" className="link small" onClick={() => setNewsOpen(true)}>
+            What's new
+          </button>
+        </span>
         <button className="btn small" onClick={() => void signOutUser()}>
           {isDemo ? 'Reset demo' : 'Sign out'}
         </button>
