@@ -119,6 +119,14 @@ service cloud.firestore {
               || request.resource.data.price is number);
       }
 
+      // Trip log: what happened while shopping, for looking back on a trip.
+      match /log/{entry} {
+        allow read: if memberOfList(listId);
+        allow create: if memberOfList(listId)
+          && request.resource.data.by == request.auth.uid
+          && request.resource.data.ev is string;
+      }
+
       // What this list has learned about items (category, aisle per store) for autocomplete.
       match /catalog/{key} {
         allow read, write: if memberOfList(listId);

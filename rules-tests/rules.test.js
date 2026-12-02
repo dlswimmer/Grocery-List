@@ -6,6 +6,7 @@ import {
   initializeTestEnvironment,
 } from '@firebase/rules-unit-testing'
 import {
+  addDoc,
   arrayRemove,
   arrayUnion,
   collection,
@@ -145,6 +146,21 @@ describe('items and catalog', () => {
     await assertFails(getDoc(doc(as(STRANGER), 'lists/home/receipts/r1')))
     await assertFails(setDoc(doc(as(STRANGER), 'lists/home/receipts/r3'), r))
     await assertSucceeds(deleteDoc(doc(as(WIFE), 'lists/home/receipts/r1')))
+  })
+})
+
+describe('trip log', () => {
+  it('members can add entries as themselves and read them', async () => {
+    const db = as(WIFE)
+    await assertSucceeds(addDoc(collection(db, 'lists/home/log'), { ev: 'check', by: WIFE.uid, t: 1 }))
+    await assertSucceeds(getDocs(collection(db, 'lists/home/log')))
+  })
+  it("entries can't be signed as someone else, changed, or seen by non-members", async () => {
+    await assertFails(addDoc(collection(as(WIFE), 'lists/home/log'), { ev: 'check', by: OWNER.uid, t: 1 }))
+    const ref = await addDoc(collection(as(WIFE), 'lists/home/log'), { ev: 'check', by: WIFE.uid, t: 1 })
+    await assertFails(updateDoc(doc(as(WIFE), ref.path), { ev: 'edited' }))
+    await assertFails(addDoc(collection(as(STRANGER), 'lists/home/log'), { ev: 'check', by: STRANGER.uid, t: 1 }))
+    await assertFails(getDocs(collection(as(STRANGER), 'lists/home/log')))
   })
 })
 

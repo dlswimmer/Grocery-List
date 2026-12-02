@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { addMember, addStore, deleteList, removeMember, removeStore, updateList } from '../lib/db'
+import { addMember, addStore, deleteList, readTripLog, removeMember, removeStore, updateList } from '../lib/db'
+import { formatTripLog } from '../lib/tripLog'
 import { normalizeEmail } from '../lib/text'
 import { inviteText, shareText } from '../lib/install'
 import { count } from '../lib/metrics'
@@ -203,6 +204,31 @@ export function ListSettings({
 
         <h3>Notifications</h3>
         <NotificationToggle />
+
+        <h3>Trip log</h3>
+        <p className="muted small">
+          Everything done on this list today (checked off, photos read and what they matched, aisles), to look back
+          on a trip or send to whoever's helping with the app.
+        </p>
+        <button
+          type="button"
+          className="btn"
+          onClick={() =>
+            void run(async () => {
+              const start = new Date()
+              start.setHours(0, 0, 0, 0)
+              const entries = await readTripLog(list.id, start.getTime())
+              if (!entries.length) {
+                setSent('Nothing logged on this list today yet.')
+                return
+              }
+              const how = await shareText(`Trip log for ${list.name}, ${start.toDateString()}\n\n${formatTripLog(entries)}`)
+              setSent(how === 'copied' ? `Copied ${entries.length} entries. Paste them into a message.` : null)
+            })
+          }
+        >
+          Copy today's trip log
+        </button>
 
         <div className="actions">
           {isOwner ? (

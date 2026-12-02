@@ -13,6 +13,8 @@ export interface Suggestion {
   /** Last price paid at the store being shopped, if known. */
   price: number | null
   learned: boolean
+  /** Not in the app's built-in list: someone on this list added it. */
+  custom: boolean
 }
 
 /** Combine the built-in catalog with what this list has learned. Learned entries win. */
@@ -21,9 +23,10 @@ export function buildIndex(learned: LearnedItem[], store: string): Suggestion[] 
   for (const { name, category, common } of BUILT_IN_CATALOG) {
     // Everyday items rank just above the long tail; anything learned (score ≥ 1) ranks above both.
     const score = common ? 0.5 : 0
-    byKey.set(itemKey(name), { name, category, aisle: '', store: '', price: null, learned: false, score })
+    byKey.set(itemKey(name), { name, category, aisle: '', store: '', price: null, learned: false, custom: false, score })
   }
   for (const l of learned) {
+    const custom = !byKey.has(itemKey(l.name)) || byKey.get(itemKey(l.name))!.custom
     byKey.set(itemKey(l.name), {
       name: l.name,
       category: l.category || DEFAULT_CATEGORY,
@@ -31,6 +34,7 @@ export function buildIndex(learned: LearnedItem[], store: string): Suggestion[] 
       store: l.store ?? '',
       price: store ? (l.prices?.[storeKey(store)] ?? null) : null,
       learned: true,
+      custom,
       score: l.useCount ?? 1,
     })
   }
