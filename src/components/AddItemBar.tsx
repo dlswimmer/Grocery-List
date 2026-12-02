@@ -26,7 +26,7 @@ export function AddItemBar({
 }: {
   index: Suggestion[]
   items: Item[]
-  onAdd: (item: NewItem) => void
+  onAdd: (item: NewItem, how?: 'suggested' | 'typed') => void
   /** Open the several-items sheet, optionally with pasted text. */
   onBulk: (text: string) => void
   /** Add from a photo of a shelf tag or product. Leave out where photos can't be read. */
@@ -48,7 +48,7 @@ export function AddItemBar({
 
   const add = (s: Omit<NewItem, 'quantity'>, how: 'addSuggested' | 'addTyped') => {
     count(how)
-    onAdd({ ...s, quantity })
+    onAdd({ ...s, quantity }, how === 'addSuggested' ? 'suggested' : 'typed')
     setText('')
     inputRef.current?.focus()
   }
@@ -138,6 +138,11 @@ export function AddItemBar({
                   <span className="s-name">
                     {quantity && <span className="qty">{quantity}</span>}
                     {s.name}
+                    {s.custom && (
+                      <span className="tag custom" title="Added by someone on this list, not from the app's built-in list">
+                        yours
+                      </span>
+                    )}
                     {already && <span className="tag">on list</span>}
                   </span>
                   <span className="s-meta">

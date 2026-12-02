@@ -12,7 +12,7 @@ describe('suggest', () => {
   it('puts prefix matches first and includes the learned aisle for the store', () => {
     const index = buildIndex(learned, 'Costco')
     const results = suggest(index, 'mil')
-    expect(results[0]).toMatchObject({ name: 'Milk', aisle: '12', learned: true })
+    expect(results[0]).toMatchObject({ name: 'Milk', aisle: '12', learned: true, custom: false })
   })
 
   it('matches on word prefixes', () => {

@@ -7,6 +7,7 @@ import {
   deleteItem,
   learnAisle,
   logPrice,
+  logTrip,
   recordPurchase,
   saveReceipt,
   setChecked,
@@ -22,6 +23,7 @@ import { groupItems, sectionOf, type GroupMode } from '../lib/group'
 import { estimateTotal, formatPrice } from '../lib/price'
 import { buildIndex } from '../lib/suggest'
 import { count } from '../lib/metrics'
+import { noteFor, photoName } from '../lib/photoMatch'
 import { itemKey, storeKey } from '../lib/text'
 import type { GroceryList, Item } from '../types'
 import { AddItemBar, type NewItem } from './AddItemBar'
@@ -97,6 +99,14 @@ export function ListView({
   useWakeLock(Boolean(current))
 
   const index = useMemo(() => buildIndex(learned, current), [learned, current])
+  const log = (ev: string, data: Record<string, unknown> = {}) => logTrip(list.id, uid, current, ev, data)
+  // Note store changes in the trip log (not the first load).
+  const lastStore = useRef(current)
+  useEffect(() => {
+    if (lastStore.current === current) return
+    lastStore.current = current
+    logTrip(list.id, uid, current, 'store')
+  }, [list.id, uid, current])
   const atStore = useMemo(() => {
     const m = new Map<string, { aisle?: string; price?: number }>()
     if (!current) return m
@@ -155,6 +165,13 @@ export function ListView({
   const toggle = (item: Item) => {
     setChecked(list.id, item.id, !item.checked)
     if (!item.checked) count('checked')
+    log(item.checked ? 'uncheck' : 'check', {
+      name: item.name,
+      category: item.category,
+      aisle: withAisle(item).aisle,
+      section: sectionOf(withAisle(item), mode),
+      left: open.length - (item.checked ? 0 : 1),
+    })
     if (!item.checked) recordPurchase(list.id, item.name, current)
     if (!item.checked && current) learnWalk(sectionOf(withAisle(item), mode))
     if (!item.checked && current && !withAisle(item).aisle) setAskAisle(item.id)
@@ -189,6 +206,7 @@ export function ListView({
         tried.current.add(`${kroger.locationId}:${itemKey(name)}`)
         try {
           const r = await krogerAisle(kroger.locationId, name, category, upc)
+          logTrip(list.id, uid, current, 'kroger', { name, found: r?.aisle ?? null, product: r?.product ?? null })
           if (r?.aisle) {
             const knownPrice = atStore.get(itemKey(name))?.price
             learnAisle(list.id, current, name, r.aisle, knownPrice == null ? r.price : null)
@@ -203,7 +221,7 @@ export function ListView({
     return () => {
       cancelled = true
     }
-  }, [kroger, current, missingKey, list.id, atStore])
+  }, [kroger, current, missingKey, list.id, atStore, uid])
   const groups = useMemo(
     () => groupItems(visible, current ? mode : 'category', walkOrder, learnedWalk),
     [visible, mode, current, walkOrder, learnedWalk],
@@ -252,7 +270,7 @@ export function ListView({
       aisle: current ? (u.aisles?.[storeKey(current)] ?? '') : '',
       price: current ? (u.prices?.[storeKey(current)] ?? null) : null,
       quantity: '',
-    })
+    }, 'usual')
 
   // Let people know when someone else adds something while they're looking.
   const seen = useRef<Set<string> | null>(null)
@@ -289,7 +307,8 @@ export function ListView({
     flash(`Added ${added} item${added === 1 ? '' : 's'}${back ? `, moved ${back} back from the cart` : ''}`)
   }
 
-  const onAdd = (n: NewItem) => {
+  const onAdd = (n: NewItem, how: 'suggested' | 'typed' | 'photo' | 'usual' = 'typed') => {
+    log('add', { how, name: n.name, category: n.category, aisle: n.aisle, onlyAt: n.store || undefined })
     const existing = items.find((i) => itemKey(i.name) === itemKey(n.name))
     if (existing && !existing.checked) {
       if (n.quantity && n.quantity !== existing.quantity) updateItem(list, current, existing, { quantity: n.quantity })
@@ -324,31 +343,49 @@ export function ListView({
   /** Snap a shelf tag or product: add it with its price, brand in the note. */
   const addFromPhoto = async (photo: File) => {
     setReading(true)
+    const started = Date.now()
     try {
       const { data, mediaType } = await shrinkPhoto(photo)
       const r = await readTag(data, mediaType, list.id)
       if (!r) {
+        log('photo', { found: false, ms: Date.now() - started })
         flash("Couldn't find a product in that photo")
         return
       }
-      const known = index.find((s) => itemKey(s.name) === itemKey(r.name))
-      const existing = items.find((i) => itemKey(i.name) === itemKey(r.name))
-      const name = known?.name ?? r.name
-      count('addPhoto')
-      onAdd({
-        name,
-        category: known?.category ?? r.category,
-        aisle: known?.aisle ?? '',
-        store: known?.store ?? '',
-        price: r.price,
-        quantity: '',
-        note: r.brand,
-        barcode: r.code,
+      // Closest match: the specific item ("Granny Smith Apples") before the general one ("Apples").
+      const name = photoName(
+        r,
+        items.map((i) => ({ name: i.name, checked: i.checked })),
+        index.map((s) => s.name),
+      )
+      const known = index.find((s) => itemKey(s.name) === itemKey(name))
+      const existing = items.find((i) => itemKey(i.name) === itemKey(name))
+      log('photo', {
+        found: true,
+        ms: Date.now() - started,
+        tag: r,
+        chose: name,
+        matched: existing ? (existing.checked ? 'cart' : 'list') : known ? 'history' : 'new',
       })
+      count('addPhoto')
+      onAdd(
+        {
+          name,
+          category: known?.category ?? r.category,
+          aisle: known?.aisle ?? '',
+          store: known?.store ?? '',
+          price: r.price,
+          quantity: '',
+          note: noteFor(r.brand, name),
+          barcode: r.code,
+        },
+        'photo',
+      )
       if (existing) {
         const changes: Partial<Item> = {}
         if (r.price != null && r.price !== existing.price) changes.price = r.price
-        if (r.brand && !existing.note) changes.note = r.brand
+        const note = noteFor(r.brand, existing.name)
+        if (note && !existing.note) changes.note = note
         if (r.code && r.code !== existing.barcode) changes.barcode = r.code
         if (Object.keys(changes).length) updateItem(list, current, existing, changes)
       } else {
@@ -356,6 +393,7 @@ export function ListView({
       }
     } catch (e) {
       console.error(e)
+      log('photo', { found: false, error: e instanceof Error ? e.message : String(e) })
       flash(e instanceof Error && e.message ? e.message : "Couldn't read the photo")
     } finally {
       setReading(false)
@@ -522,6 +560,7 @@ export function ListView({
               onConfirm={() => {
                 endTrip()
                 count('cleared')
+                log('clear', { items: done.length })
                 void clearChecked(list.id, items)
               }}
             >
@@ -630,6 +669,7 @@ export function ListView({
           recent={recentAisles}
           onSave={(aisle) => {
             updateItem(list, current, askItem, { aisle })
+            log('aisle', { name: askItem.name, aisle, via: 'asked' })
             setAskAisle(null)
             flash(`Saved: ${askItem.name} is in ${/^[A-Z]?\d/i.test(aisle) ? `aisle ${aisle}` : aisle} at ${current}`)
           }}
@@ -656,7 +696,26 @@ export function ListView({
           priceHistory={
             current ? learned.find((l) => l.key === itemKey(editingItem.name))?.priceLog?.[storeKey(current)] : undefined
           }
-          onSave={(changes) => updateItem(list, current, editingItem, changes)}
+          onScan={
+            canPhoto
+              ? async (photo) => {
+                  const started = Date.now()
+                  const { data, mediaType } = await shrinkPhoto(photo)
+                  const r = await readTag(data, mediaType, list.id)
+                  log('photo', { found: Boolean(r), ms: Date.now() - started, tag: r, chose: editingItem.name, matched: 'item' })
+                  if (r) count('addPhoto')
+                  return r
+                }
+              : undefined
+          }
+          onSave={(changes) => {
+            log('edit', { name: editingItem.name, was: { category: editingItem.category, aisle: editingItem.aisle }, changes })
+            updateItem(list, current, editingItem, changes)
+          }}
+          onGot={() => {
+            toggle(editingItem)
+            flash(`${editingItem.name} is in the cart`)
+          }}
           onDelete={() => remove(editingItem)}
           onClose={() => setEditing(null)}
         />

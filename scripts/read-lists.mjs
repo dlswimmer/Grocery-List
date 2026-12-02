@@ -15,6 +15,7 @@
  *   --list <name or id>   only this list
  *   --since <ISO time>    only items added or checked off since then
  *   --json                JSON instead of Markdown
+ *   --log                 also print each list's trip log (since --since, else today)
  */
 import { cert, initializeApp, applicationDefault } from 'firebase-admin/app'
 import { getFirestore } from 'firebase-admin/firestore'
@@ -27,6 +28,7 @@ const opt = (name) => {
 const listFilter = opt('list')?.toLowerCase()
 const since = opt('since') ? new Date(opt('since')) : null
 const asJson = args.includes('--json')
+const withLog = args.includes('--log')
 
 let credential
 if (process.env.FIREBASE_SERVICE_ACCOUNT) {
@@ -69,7 +71,16 @@ for (const l of listSnaps.docs) {
     items = items.filter((i) => [i.addedAt, i.checkedAt].some((t) => t && new Date(t) >= since))
   }
   items.sort((a, b) => a.category.localeCompare(b.category) || a.name.localeCompare(b.name))
-  out.push({ id: l.id, name: list.name, stores: list.stores ?? [], members: list.memberEmails ?? [], items })
+  let log
+  if (withLog) {
+    const from = since ?? new Date(new Date().setHours(0, 0, 0, 0))
+    const snap = await l.ref.collection('log').where('t', '>=', from.getTime()).orderBy('t').get()
+    log = snap.docs.map((d) => {
+      const { at: _at, ...e } = d.data()
+      return { ...e, time: new Date(e.t).toISOString() }
+    })
+  }
+  out.push({ id: l.id, name: list.name, stores: list.stores ?? [], members: list.memberEmails ?? [], items, ...(log ? { log } : {}) })
 }
 
 if (asJson) {
@@ -90,6 +101,12 @@ if (asJson) {
     }
     if (done.length) {
       console.log(`\nIn the cart: ${done.map((i) => i.name).join(', ')}`)
+    }
+    if (list.log) {
+      console.log(`\n### Trip log (${list.log.length})`)
+      for (const { ev, t: _t, time, store, by: _by, ...rest } of list.log) {
+        console.log(`- ${time.slice(11, 19)} ${store ? `@${store} ` : ''}${ev} ${JSON.stringify(rest)}`)
+      }
     }
     console.log('')
   }

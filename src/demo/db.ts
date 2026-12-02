@@ -234,3 +234,8 @@ export async function deleteReceipt(listId: string, id: string) {
     delete s.receipts?.[listId]?.[id]
   })
 }
+
+export function logTrip(_listId: string, _uid: string, _store: string, _ev: string, _data: Record<string, unknown> = {}) {}
+export async function readTripLog(_listId: string, _sinceMs: number): Promise<Record<string, unknown>[]> {
+  return []
+}

@@ -8,6 +8,10 @@ import {
   doc,
   FieldPath,
   getDoc,
+  getDocs,
+  orderBy,
+  query,
+  where,
   increment,
   serverTimestamp,
   setDoc,
@@ -84,6 +88,30 @@ export function setKrogerStore(
   kroger: { locationId: string; name: string } | null,
 ) {
   return updateDoc(doc(db, 'lists', listId), new FieldPath('kroger', storeKey(store)), kroger ?? deleteField())
+}
+
+/**
+ * A step-by-step record of shopping on this list (what was checked off where,
+ * what photos read and which item they matched, aisles set), so a trip can be
+ * looked back on. Members can read it; it's never edited.
+ */
+export function logTrip(listId: string, uid: string, store: string, ev: string, data: Record<string, unknown> = {}) {
+  void addDoc(collection(db, 'lists', listId, 'log'), {
+    ev,
+    store,
+    by: uid,
+    t: Date.now(),
+    at: serverTimestamp(),
+    ...JSON.parse(JSON.stringify(data)),
+  }).catch(() => undefined)
+}
+
+/** Trip log entries since `sinceMs`, oldest first. */
+export async function readTripLog(listId: string, sinceMs: number): Promise<Record<string, unknown>[]> {
+  const snap = await getDocs(
+    query(collection(db, 'lists', listId, 'log'), where('t', '>=', sinceMs), orderBy('t', 'asc')),
+  )
+  return snap.docs.map((d) => d.data())
 }
 
 /** Add a price seen for an item at a store to its price history. */
