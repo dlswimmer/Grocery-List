@@ -78,6 +78,7 @@ function Lists({ user }: { user: User }) {
       {menuOpen && (
         <ListMenu
           lists={lists}
+          uid={user.uid}
           currentId={current.id}
           onSelect={setCurrentId}
           onCreate={create}

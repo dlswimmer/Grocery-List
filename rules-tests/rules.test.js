@@ -176,3 +176,25 @@ describe('invites', () => {
     await assertFails(deleteDoc(doc(as(OWNER), `allowedUsers/${FRIEND.email}`)))
   })
 })
+
+describe('your own Claude key', () => {
+  const key = { key: 'sk-ant-test-1234567890', updatedAt: 1 }
+  it('invited people can save, replace and remove their own key', async () => {
+    await assertSucceeds(setDoc(doc(as(WIFE), `userKeys/${WIFE.uid}`), key))
+    await assertSucceeds(setDoc(doc(as(WIFE), `userKeys/${WIFE.uid}`), { ...key, key: 'sk-ant-other-12345678' }))
+    await assertSucceeds(deleteDoc(doc(as(WIFE), `userKeys/${WIFE.uid}`)))
+  })
+  it('nobody can read a saved key, not even its owner', async () => {
+    await assertSucceeds(setDoc(doc(as(WIFE), `userKeys/${WIFE.uid}`), key))
+    await assertFails(getDoc(doc(as(WIFE), `userKeys/${WIFE.uid}`)))
+    await assertFails(getDoc(doc(as(OWNER), `userKeys/${WIFE.uid}`)))
+  })
+  it("you can't set someone else's key, extra fields, or a key without an invite", async () => {
+    await assertFails(setDoc(doc(as(WIFE), `userKeys/${OWNER.uid}`), key))
+    await assertFails(setDoc(doc(as(WIFE), `userKeys/${WIFE.uid}`), { ...key, photos: true }))
+    await assertFails(setDoc(doc(as(STRANGER), `userKeys/${STRANGER.uid}`), key))
+  })
+  it("the app can't turn on the shared key for anyone", async () => {
+    await assertFails(setDoc(doc(as(WIFE), 'allowedUsers/kid@example.com'), { invitedBy: WIFE.email, invitedAt: 1, photos: true }))
+  })
+})

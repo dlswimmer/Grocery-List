@@ -50,13 +50,25 @@ service cloud.firestore {
     }
 
     // One doc per invited email (lowercase). You can check your own; anyone
-    // already invited can invite someone else. Removing people is done in the console.
+    // already invited can invite someone else. Removing people is done in the console,
+    // and so is `photos: true`, which lets lists you own use the app's Claude key.
     match /allowedUsers/{email} {
       allow get: if signedIn() && email == myEmail();
       allow create: if isAllowed()
         && email == email.lower()
         && request.resource.data.keys().hasOnly(['invitedBy', 'invitedAt'])
         && request.resource.data.invitedBy == myEmail();
+    }
+
+    // Your own Claude API key for photo reading. Write-only: only the server
+    // (Functions) reads it, so a saved key never comes back to any phone.
+    match /userKeys/{uid} {
+      allow create, update: if isAllowed() && uid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['key', 'updatedAt'])
+        && request.resource.data.key is string
+        && request.resource.data.key.size() > 10
+        && request.resource.data.key.size() < 300;
+      allow delete: if signedIn() && uid == request.auth.uid;
     }
 
     match /lists/{listId} {

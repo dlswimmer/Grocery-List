@@ -62,3 +62,29 @@ export function inviteText(listName: string, email: string, url: string) {
     `Then add it to your home screen: on iPhone tap Share, then Add to Home Screen; on Android tap ⋮, then Install app.`
   )
 }
+
+/** The message sent to someone invited to the app (no list shared yet). */
+export function appInviteText(email: string, url: string) {
+  return (
+    `I invited you to our grocery list app. Open ${url} and sign in with Google as ${email}. ` +
+    `Then add it to your home screen: on iPhone tap Share, then Add to Home Screen; on Android tap ⋮, then Install app.`
+  )
+}
+
+/** Open the share sheet with `text`; else copy it. Returns what happened. */
+export async function shareText(text: string): Promise<'shared' | 'copied' | 'cancelled' | 'failed'> {
+  try {
+    if (navigator.share) {
+      await navigator.share({ title: 'Grocery list', text })
+      return 'shared'
+    }
+  } catch (e) {
+    if ((e as Error).name === 'AbortError') return 'cancelled'
+  }
+  try {
+    await navigator.clipboard.writeText(text)
+    return 'copied'
+  } catch {
+    return 'failed'
+  }
+}

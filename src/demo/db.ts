@@ -103,6 +103,10 @@ export async function isInvited(_email: string): Promise<boolean> {
   return true
 }
 
+export async function inviteToApp(_email: string, _by: string) {}
+export async function saveMyClaudeKey(_uid: string, _key: string) {}
+export async function removeMyClaudeKey(_uid: string) {}
+
 export async function addMember(listId: string, email: string, _by?: string) {
   update((s) => {
     const l = s.lists.find((x) => x.id === listId)!
