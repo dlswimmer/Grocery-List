@@ -115,13 +115,9 @@ export function AddItemBar({
             />
           </>
         )}
-        {name ? (
+        {name && (
           <button className="btn primary" type="submit" aria-label="Add">
             Add
-          </button>
-        ) : (
-          <button className="btn" type="button" onClick={() => onBulk('')} aria-label="Add several items">
-            Paste list
           </button>
         )}
       </form>

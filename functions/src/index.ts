@@ -3,7 +3,6 @@ import { defineSecret, defineString } from 'firebase-functions/params'
 import { setGlobalOptions } from 'firebase-functions'
 import { initializeApp } from 'firebase-admin/app'
 import { getFirestore } from 'firebase-admin/firestore'
-import { getAuth } from 'firebase-admin/auth'
 import { BASE_HEADERS, findStores, KrogerError, lookupAisle, resetTokenCache, token } from './kroger.js'
 import { firstName, headingOutMessage, notifyMembers } from './push.js'
 import Anthropic from '@anthropic-ai/sdk'
@@ -21,8 +20,6 @@ const KROGER_CLIENT_ID = defineString('KROGER_CLIENT_ID')
 // small Cloudflare Worker (relay/kroger-relay.js). Sign-in still goes direct.
 const KROGER_RELAY_URL = defineString('KROGER_RELAY_URL')
 const KROGER_RELAY_KEY = defineSecret('KROGER_RELAY_KEY')
-// Claude API key for reading shelf-tag photos. Set with functions:secrets:set ANTHROPIC_API_KEY.
-const ANTHROPIC_API_KEY = defineSecret('ANTHROPIC_API_KEY')
 
 /** fetch, but sent through the relay. */
 const viaRelay: typeof fetch = (input, init) => {
@@ -97,31 +94,31 @@ export const krogerAisle = onCall({ secrets: [KROGER_CLIENT_SECRET, KROGER_RELAY
 })
 
 /**
- * Which Claude key pays for a photo on this list: the caller's own key if they
- * saved one; otherwise the app's key, but only on lists whose owner has
- * `admin: true` on their allowedUsers record (set by hand in the console).
+ * Which Claude key pays for a photo on this list: the caller's own saved key,
+ * else the key the list's owner saved (so a household shares the owner's key).
  */
 async function photoKey(uid: string, email: string, listId: string): Promise<string> {
   const db = getFirestore()
-  const own = (await db.collection('userKeys').doc(uid).get()).data()?.key
-  if (typeof own === 'string' && own.trim()) return own.trim()
+  const keyOf = async (id: string) => {
+    const k = (await db.collection('userKeys').doc(id).get()).data()?.key
+    return typeof k === 'string' && k.trim() ? k.trim() : null
+  }
+  const own = await keyOf(uid)
+  if (own) return own
   const list = (await db.collection('lists').doc(listId).get()).data() as
     | { ownerId?: string; memberEmails?: string[] }
     | undefined
   if (!list?.memberEmails?.includes(email)) throw new HttpsError('permission-denied', "You're not on that list.")
-  const ownerEmail = list.ownerId ? (await getAuth().getUser(list.ownerId).catch(() => null))?.email : undefined
-  if (ownerEmail) {
-    const owner = (await db.collection('allowedUsers').doc(ownerEmail.toLowerCase()).get()).data()
-    if (owner?.admin === true) return ANTHROPIC_API_KEY.value()
-  }
+  const owners = list.ownerId ? await keyOf(list.ownerId) : null
+  if (owners) return owners
   throw new HttpsError(
     'failed-precondition',
-    'Photo reading needs a Claude API key. Add your own in Your lists → Photo reading.',
+    'Photo reading needs a Claude API key. Add one in Your lists → Photo reading.',
   )
 }
 
 /** Read a shelf tag or product photo: name, brand, price and section. */
-export const readTag = onCall({ secrets: [ANTHROPIC_API_KEY], timeoutSeconds: 120 }, async (req) => {
+export const readTag = onCall({ timeoutSeconds: 120 }, async (req) => {
   await requireInvited(req.auth)
   const listId = String(req.data?.listId ?? '')
   if (!/^[\w-]{1,40}$/.test(listId)) throw new HttpsError('invalid-argument', 'Missing list.')

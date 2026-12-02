@@ -35,7 +35,7 @@ keeps working with bad signal in the store.
 - **Names that match.** "avocado", "Avocados" and "AVOCADO" are the same item,
   and close misspellings ("avacado") are suggested.
 - **Photo add.** Tap 📷 and snap a shelf tag or product. Claude reads it
-  (the `readTag` function, needs the `ANTHROPIC_API_KEY` secret) and adds the
+  (the `readTag` function, using a Claude key saved under *Photo reading*: your own, or the list owner's) and adds the
   item with a general name ("Tortilla Chips"), the brand in the note, the
   section, the price, and the UPC (or Costco item number). At a store linked
   to King Soopers, a UPC finds the exact product's aisle.
@@ -139,11 +139,9 @@ Firestore console (Firestore Database → Data → *Start collection*):
 - Collection ID: `allowedUsers`
 - Document ID: your Google email, all lowercase
 - Field: `invitedBy` (string) = `admin`
-- Field: `admin` (boolean) = `true`
 
-Admins invite everyone else (Your lists → *Invite someone to the app*, or by
-sharing a list with them). Lists an admin owns use the app's Claude key for
-photos; everyone else can save their own key under *Photo reading*. To remove
+People added this way are admins: they invite everyone else (Your lists →
+*Invite someone to the app*, or by sharing a list with them). To remove
 someone, delete their `allowedUsers` document and remove them from your lists.
 
 ### Security rules
@@ -154,7 +152,7 @@ accounts with a verified email that is in a list's `memberEmails`:
 - Only members can read a list, its items, or what it has learned.
 - **Invite only.** Only emails in the `allowedUsers` collection can start lists
   or use the server features (King Soopers lookup, notifications). Only admins
-  (`admin: true`, set in the console) can invite new people.
+  (added in the console, `invitedBy: "admin"`) can invite new people.
 - Lists can only be shared with people already in the app.
 - Saved Claude keys (`userKeys/{uid}`) are write-only; only the server reads them.
 - Invited people can create a list, but only with themselves as the only member and owner.

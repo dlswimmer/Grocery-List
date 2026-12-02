@@ -141,10 +141,10 @@ export async function addMember(listId: string, email: string, by: string) {
   return updateDoc(doc(db, 'lists', listId), { memberEmails: arrayUnion(who) })
 }
 
-/** Whether you can invite new people to the app (admin: true, set in the console). */
+/** Whether you can invite new people to the app: you were added by hand in the console. */
 export async function isAdmin(email: string): Promise<boolean> {
   try {
-    return (await getDoc(doc(db, 'allowedUsers', normalizeEmail(email)))).data()?.admin === true
+    return (await getDoc(doc(db, 'allowedUsers', normalizeEmail(email)))).data()?.invitedBy === 'admin'
   } catch {
     return false
   }

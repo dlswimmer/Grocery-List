@@ -46,8 +46,8 @@ beforeEach(async () => {
     })
     await setDoc(doc(db, 'lists/home/items/milk'), { name: 'Milk', checked: false })
     await setDoc(doc(db, 'lists/home/catalog/milk'), { name: 'Milk', category: 'Dairy & Eggs' })
-    for (const u of [WIFE, FRIEND]) await setDoc(doc(db, `allowedUsers/${u.email}`), { invitedBy: 'admin' })
-    await setDoc(doc(db, `allowedUsers/${OWNER.email}`), { invitedBy: 'console', admin: true })
+    for (const u of [WIFE, FRIEND]) await setDoc(doc(db, `allowedUsers/${u.email}`), { invitedBy: OWNER.email })
+    await setDoc(doc(db, `allowedUsers/${OWNER.email}`), { invitedBy: 'admin' })
   })
 })
 
@@ -174,7 +174,8 @@ describe('invites', () => {
     await assertFails(setDoc(doc(as(OWNER), 'allowedUsers/other@example.com'), invite(WIFE)))
     await assertFails(setDoc(doc(as(OWNER), 'allowedUsers/Caps@example.com'), invite(OWNER)))
   })
-  it('nobody can make themselves or others admin from the app', async () => {
+  it('nobody can make an admin from the app', async () => {
+    await assertFails(setDoc(doc(as(OWNER), 'allowedUsers/kid@example.com'), { invitedBy: 'admin', invitedAt: 1 }))
     await assertFails(setDoc(doc(as(OWNER), 'allowedUsers/kid@example.com'), { ...invite(OWNER), admin: true }))
   })
   it("people who weren't invited can't invite themselves or anyone", async () => {
@@ -203,8 +204,5 @@ describe('your own Claude key', () => {
     await assertFails(setDoc(doc(as(WIFE), `userKeys/${OWNER.uid}`), key))
     await assertFails(setDoc(doc(as(WIFE), `userKeys/${WIFE.uid}`), { ...key, photos: true }))
     await assertFails(setDoc(doc(as(STRANGER), `userKeys/${STRANGER.uid}`), key))
-  })
-  it("the app can't turn on the shared key for anyone", async () => {
-    await assertFails(setDoc(doc(as(OWNER), 'allowedUsers/kid@example.com'), { invitedBy: OWNER.email, invitedAt: 1, admin: true }))
   })
 })

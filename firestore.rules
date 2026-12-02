@@ -30,11 +30,12 @@ service cloud.firestore {
       return isMemberOf(get(/databases/$(database)/documents/lists/$(listId)).data);
     }
 
-    // Only admins (admin: true on their allowedUsers record, set in the
-    // console) can let new people into the app.
+    // Only admins can let new people into the app: the people added by hand in
+    // the console (invitedBy "admin"). The app can't write that value, since an
+    // invite must be signed with the inviter's own email.
     function isAdmin() {
       return isAllowed()
-        && get(/databases/$(database)/documents/allowedUsers/$(myEmail())).data.get('admin', false) == true;
+        && get(/databases/$(database)/documents/allowedUsers/$(myEmail())).data.invitedBy == 'admin';
     }
 
     // A list can be shared only with someone already in the app, one at a time.
@@ -64,8 +65,7 @@ service cloud.firestore {
     }
 
     // One doc per invited email (lowercase). You can check your own; only admins
-    // invite new people. Removing people is done in the console, and so is
-    // `admin: true`, which also lets lists you own use the app's Claude key.
+    // invite new people. Removing people is done in the console.
     match /allowedUsers/{email} {
       allow get: if signedIn() && email == myEmail();
       allow create: if isAdmin()

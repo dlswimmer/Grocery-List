@@ -56,7 +56,7 @@ export function ListMenu({
     try {
       await saveMyClaudeKey(uid, key)
       setKey('')
-      setNote('Saved. Your photos now use your own key.')
+      setNote('Saved. Photos on your lists now use your key.')
     } catch (e) {
       setNote((e as Error).message)
     }
@@ -134,7 +134,7 @@ export function ListMenu({
         >
           <h3>Photo reading</h3>
           <p className="muted small">
-            📷 uses the app's Claude key on lists the app's admin owns. Elsewhere, paste your own key from{' '}
+            📷 reads shelf tags with a Claude API key. Yours covers you and everyone on lists you own. Get one from{' '}
             <a href="https://platform.claude.com" target="_blank" rel="noreferrer">
               the Claude Console
             </a>
