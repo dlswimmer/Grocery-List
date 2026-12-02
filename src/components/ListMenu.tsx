@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
 import { currentEmail, isDemo, signOutUser } from '../lib/session'
 import { isAdmin, removeMyClaudeKey, saveMyClaudeKey } from '../lib/db'
-import { requestInvite, serverAvailable } from '../lib/server'
+import { requestInvite, sendFeedback, serverAvailable } from '../lib/server'
+import { APP_VERSION } from '../lib/metrics'
+import { isInstalled } from '../lib/install'
 import { AdminSheet } from './AdminSheet'
 import { normalizeEmail } from '../lib/text'
 import type { GroceryList } from '../types'
@@ -25,6 +27,8 @@ export function ListMenu({
   const [name, setName] = useState('')
   const [inviteEmail, setInviteEmail] = useState('')
   const [key, setKey] = useState('')
+  const [feedback, setFeedback] = useState('')
+  const [sending, setSending] = useState(false)
   const [note, setNote] = useState<string | null>(null)
   const me = currentEmail()
   const [admin, setAdmin] = useState(false)
@@ -65,6 +69,20 @@ export function ListMenu({
       setNote('Saved. Photos on your lists now use your key.')
     } catch (e) {
       setNote((e as Error).message)
+    }
+  }
+
+  const suggest = async () => {
+    if (!feedback.trim()) return
+    setSending(true)
+    try {
+      await sendFeedback(feedback, APP_VERSION, isInstalled())
+      setFeedback('')
+      setNote(admin ? 'Saved with the other suggestions.' : 'Thanks! Sent to the app admin.')
+    } catch (e) {
+      setNote((e as Error).message)
+    } finally {
+      setSending(false)
     }
   }
 
@@ -114,6 +132,31 @@ export function ListMenu({
             People, invites and usage
           </button>
         </div>
+      )}
+      {!isDemo && serverAvailable && (
+        <details className="more-options">
+          <summary>Suggestions or problems?</summary>
+          <form
+            className="form"
+            onSubmit={(e) => {
+              e.preventDefault()
+              void suggest()
+            }}
+          >
+            <p className="muted small">Tell us what's confusing, broken, or missing. It goes to the app's admin.</p>
+            <textarea
+              value={feedback}
+              onChange={(e) => setFeedback(e.target.value)}
+              rows={3}
+              maxLength={2000}
+              placeholder="e.g. I wish I could…"
+              aria-label="Your suggestion"
+            />
+            <button className="btn primary" type="submit" disabled={!feedback.trim() || sending}>
+              {sending ? 'Sending…' : 'Send'}
+            </button>
+          </form>
+        </details>
       )}
       {!isDemo && serverAvailable && (
         <details className="more-options">

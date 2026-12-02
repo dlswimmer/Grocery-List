@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { addMember, addStore, deleteList, removeMember, removeStore, updateList } from '../lib/db'
 import { normalizeEmail } from '../lib/text'
 import { inviteText, shareText } from '../lib/install'
+import { count } from '../lib/metrics'
 import type { GroceryList } from '../types'
 import { ConfirmButton } from './ConfirmButton'
 import { KrogerLink } from './KrogerLink'
@@ -66,6 +67,7 @@ export function ListSettings({
   const sendInvite = async (to: string) => {
     const text = inviteText(list.name, to, window.location.origin)
     const how = await shareText(text)
+    if (how !== 'cancelled') count('inviteSent')
     if (how === 'copied') setSent(`Invite copied. Paste it into a text or email to ${to}.`)
     if (how === 'failed') {
       window.location.href = `mailto:${to}?subject=${encodeURIComponent('Our grocery list')}&body=${encodeURIComponent(text)}`

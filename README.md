@@ -149,6 +149,14 @@ can ask for themselves; admins get a notification. Each saved Claude key can
 read 40 photos a day. To remove
 someone, delete their `allowedUsers` document and remove them from your lists.
 
+The admin screen also shows anonymous usage counts (collections `stats`,
+`active`, `errors`; written only by Functions): people active per day, how
+items get added (suggestion, typed, photo), items checked off and carts
+cleared, categories and aisles fixed by hand, photo failures, invites sent,
+sign-in method, home-screen vs browser, app version in use, and app error
+messages. Nothing about list contents is recorded. Everyone has *Suggestions
+or problems?* under Your lists; suggestions go to `feedback` and notify admins.
+
 ### Email sign-in (no Google account needed)
 
 People can also sign in with a one-time link emailed to them. Turn it on once

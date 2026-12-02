@@ -20,6 +20,7 @@ import { sendHeadingOut } from '../lib/push'
 import { groupItems, sectionOf, type GroupMode } from '../lib/group'
 import { estimateTotal, formatPrice } from '../lib/price'
 import { buildIndex } from '../lib/suggest'
+import { count } from '../lib/metrics'
 import { itemKey, storeKey } from '../lib/text'
 import type { GroceryList, Item } from '../types'
 import { AddItemBar, type NewItem } from './AddItemBar'
@@ -145,6 +146,7 @@ export function ListView({
 
   const toggle = (item: Item) => {
     setChecked(list.id, item.id, !item.checked)
+    if (!item.checked) count('checked')
     if (!item.checked) recordPurchase(list.id, item.name, current)
     if (!item.checked && current) learnWalk(sectionOf(withAisle(item), mode))
     if (!item.checked && current && !withAisle(item).aisle) setAskAisle(item.id)
@@ -324,6 +326,7 @@ export function ListView({
       const known = index.find((s) => itemKey(s.name) === itemKey(r.name))
       const existing = items.find((i) => itemKey(i.name) === itemKey(r.name))
       const name = known?.name ?? r.name
+      count('addPhoto')
       onAdd({
         name,
         category: known?.category ?? r.category,
@@ -473,6 +476,7 @@ export function ListView({
               confirmLabel={`Clear ${done.length}?`}
               onConfirm={() => {
                 endTrip()
+                count('cleared')
                 void clearChecked(list.id, items)
               }}
             >

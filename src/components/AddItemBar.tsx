@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState } from 'react'
 import { guessCategory, suggest, type Suggestion } from '../lib/suggest'
+import { count } from '../lib/metrics'
 import { itemKey, parseEntry } from '../lib/text'
 import type { Item } from '../types'
 
@@ -45,7 +46,8 @@ export function AddItemBar({
   )
   const results = useMemo(() => suggest(index, name, 6), [index, name])
 
-  const add = (s: Omit<NewItem, 'quantity'>) => {
+  const add = (s: Omit<NewItem, 'quantity'>, how: 'addSuggested' | 'addTyped') => {
+    count(how)
     onAdd({ ...s, quantity })
     setText('')
     inputRef.current?.focus()
@@ -54,8 +56,8 @@ export function AddItemBar({
   const submit = () => {
     if (!name) return
     const exact = results.find((r) => itemKey(r.name) === itemKey(name))
-    if (exact) add(exact)
-    else add({ name, category: guessCategory(index, name), aisle: '', store: '', price: null })
+    if (exact) add(exact, 'addTyped')
+    else add({ name, category: guessCategory(index, name), aisle: '', store: '', price: null }, 'addTyped')
   }
 
   const showResults = focused && results.length > 0
@@ -131,7 +133,7 @@ export function AddItemBar({
                   type="button"
                   className="suggestion"
                   onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => add(s)}
+                  onClick={() => add(s, 'addSuggested')}
                 >
                   <span className="s-name">
                     {quantity && <span className="qty">{quantity}</span>}

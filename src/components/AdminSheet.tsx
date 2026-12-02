@@ -1,5 +1,13 @@
 import { useCallback, useEffect, useState } from 'react'
-import { adminDeclineRequest, adminInvite, adminRemoveUser, adminStats, type AdminStats } from '../lib/server'
+import {
+  adminDeclineRequest,
+  adminFeedbackDone,
+  adminInvite,
+  adminRemoveUser,
+  adminStats,
+  type AdminStats,
+} from '../lib/server'
+import { count } from '../lib/metrics'
 import { appInviteText, shareText } from '../lib/install'
 import { ConfirmButton } from './ConfirmButton'
 import { Sheet } from './Sheet'
@@ -36,10 +44,16 @@ export function AdminSheet({ onClose }: { onClose: () => void }) {
   const invite = async (who: string) => {
     await act(() => adminInvite(who), `${who} can sign in now.`)
     const how = await shareText(appInviteText(who, window.location.origin))
+    if (how !== 'cancelled') count('inviteSent')
     if (how === 'copied') setNote(`${who} can sign in now. The invite text is copied for you to send.`)
   }
 
   const maxPhotos = Math.max(1, ...(stats?.photosByDay.map((d) => d.photos) ?? [1]))
+  const maxActive = Math.max(1, ...(stats?.byDay.map((d) => d.active) ?? [1]))
+  const ev = stats?.events
+  const added = ev ? ev.addSuggested + ev.addTyped + ev.addPhoto : 0
+  const pct = (n: number, of: number) => (of ? `${Math.round((n / of) * 100)}%` : '–')
+  const photosRead = stats?.photosByDay.reduce((n, d) => n + d.photos, 0) ?? 0
 
   return (
     <Sheet title="Admin" onClose={onClose}>
@@ -63,6 +77,92 @@ export function AdminSheet({ onClose }: { onClose: () => void }) {
             </div>
           </div>
 
+          {stats.feedback.length > 0 && (
+            <>
+              <h3>Suggestions</h3>
+              <ul className="members feedback">
+                {stats.feedback.map((f) => (
+                  <li key={f.id}>
+                    <span>
+                      {f.text}
+                      <span className="muted small admin-meta">
+                        {f.email} · {ago(f.at)}
+                      </span>
+                    </span>
+                    <button
+                      className="btn small"
+                      onClick={() => void act(() => adminFeedbackDone(f.id), 'Marked done.')}
+                    >
+                      Done
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+
+          <h3>People using it, last 14 days</h3>
+          <div className="bars" aria-label="People using the app per day">
+            {stats.byDay.map((d) => (
+              <div key={d.day} className="bar" title={`${d.day}: ${d.active} people, ${d.added} added, ${d.checked} checked off`}>
+                <span style={{ height: `${(d.active / maxActive) * 100}%` }} />
+              </div>
+            ))}
+          </div>
+          <p className="muted small">
+            {stats.weekActive} used it this week, {stats.weekInstalled} of them from the home screen app. Sign-in:{' '}
+            {stats.signIn.google} Google, {stats.signIn.email} email link
+            {stats.signIn.notYet > 0 && `, ${stats.signIn.notYet} invited but not signed in yet`}.
+          </p>
+
+          {ev && (
+            <>
+              <h3>How it's used, last 14 days</h3>
+              <ul className="usage-list">
+                <li>
+                  <strong>{added}</strong> items added: {pct(ev.addSuggested, added)} picked from suggestions,{' '}
+                  {pct(ev.addTyped, added)} typed, {pct(ev.addPhoto, added)} from a photo
+                </li>
+                <li>
+                  <strong>{ev.checked}</strong> checked off, <strong>{ev.cleared}</strong> carts cleared
+                </li>
+                <li>
+                  <strong>{ev.editCategory}</strong> categories and <strong>{ev.editAisle}</strong> aisles changed by
+                  hand (high means the suggestions guessed wrong)
+                </li>
+                <li>
+                  <strong>{photosRead}</strong> photos read: {ev.photoNone} found no product, {ev.photoFailed} failed
+                </li>
+                <li>
+                  <strong>{ev.inviteSent}</strong> invites sent
+                </li>
+              </ul>
+            </>
+          )}
+
+          <h3>App problems</h3>
+          {stats.errors.length === 0 ? (
+            <p className="muted small">No errors reported in the last 14 days.</p>
+          ) : (
+            <ul className="usage-list">
+              {stats.errors.map((e) => (
+                <li key={e.message}>
+                  <strong>{e.count}×</strong> {e.message}
+                  <span className="muted small">
+                    {' '}
+                    · last {ago(e.last)}, version {e.version}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+          {stats.versions.length > 0 && (
+            <p className="muted small">
+              Versions this week: {stats.versions.map((v) => `${v.version} (${v.people})`).join(', ')}. Phones update
+              themselves the next time the app opens.
+            </p>
+          )}
+
           <h3>Photos read, last 14 days</h3>
           <div className="bars" aria-label="Photos read per day">
             {stats.photosByDay.map((d) => (
@@ -72,7 +172,7 @@ export function AdminSheet({ onClose }: { onClose: () => void }) {
             ))}
           </div>
           <p className="muted small">
-            {stats.photosByDay.reduce((n, d) => n + d.photos, 0)} in total. Each saved key can read {stats.photoCap} a
+            {photosRead} in total. Each saved key can read {stats.photoCap} a
             day.
           </p>
 
