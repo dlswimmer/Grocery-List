@@ -34,7 +34,7 @@ describe('matchLine', () => {
     expect(matchLine(index, parseLine('1 avocado')!)).toMatchObject({ name: 'Avocados', known: true })
   })
   it('keeps unknown names with a guessed category', () => {
-    expect(matchLine(index, parseLine('2 tbsp gochujang')!)).toMatchObject({ name: 'Gochujang', known: false })
+    expect(matchLine(index, parseLine('2 tbsp berbere')!)).toMatchObject({ name: 'Berbere', known: false })
   })
 })
 
