@@ -8,7 +8,16 @@ import { firstName, headingOutMessage, notifyMembers } from './push.js'
 import Anthropic from '@anthropic-ai/sdk'
 import { MEDIA_TYPES, readShelfTag, type MediaType } from './shelf-tag.js'
 import { countPhoto, DAILY_PHOTO_CAP } from './usage.js'
-export { adminStats, adminInvite, adminRemoveUser, adminDeclineRequest, requestInvite } from './admin.js'
+export {
+  adminStats,
+  adminInvite,
+  adminRemoveUser,
+  adminDeclineRequest,
+  adminFeedbackDone,
+  requestInvite,
+} from './admin.js'
+export { track, sendFeedback } from './metrics.js'
+import { bump } from './metrics.js'
 
 initializeApp()
 
@@ -149,9 +158,12 @@ export const readTag = onCall({ timeoutSeconds: 120 }, async (req) => {
     throw new HttpsError('resource-exhausted', `That Claude key has read ${DAILY_PHOTO_CAP} photos today, the daily limit. Try again tomorrow.`)
   }
   try {
-    return { result: await readShelfTag(new Anthropic({ apiKey }), image, mediaType) }
+    const result = await readShelfTag(new Anthropic({ apiKey }), image, mediaType)
+    if (!result) await bump({ photoNone: 1 }).catch(() => undefined)
+    return { result }
   } catch (e) {
     console.error('Reading shelf tag failed', e)
+    await bump({ photoFailed: 1 }).catch(() => undefined)
     if (e instanceof Anthropic.RateLimitError) throw new HttpsError('resource-exhausted', 'Too many photos at once. Try again in a minute.')
     if (e instanceof Anthropic.AuthenticationError) throw new HttpsError('failed-precondition', 'That Claude API key was refused. Check it in Your lists → Photo reading.')
     throw new HttpsError('unavailable', "Couldn't read the photo. Try again.")

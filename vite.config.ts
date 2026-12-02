@@ -3,7 +3,11 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 
+// Shown on the admin screen as the app version people are running.
+const version = (process.env.GITHUB_SHA ?? '').slice(0, 7) || 'dev'
+
 export default defineConfig({
+  define: { __APP_VERSION__: JSON.stringify(version) },
   build: {
     rollupOptions: {
       output: {

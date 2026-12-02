@@ -54,7 +54,7 @@ export const adminStats = onCall(async (req) => {
   const db = getFirestore()
   const days14 = lastDays(14)
   const days30 = lastDays(30)
-  const [invites, lists, items, keys, usage, stats, authUsers, requests] = await Promise.all([
+  const [invites, lists, items, keys, usage, stats, authUsers, requests, active, errors, feedback] = await Promise.all([
     db.collection('allowedUsers').get(),
     db.collection('lists').select('ownerId', 'memberEmails').get(),
     db.collectionGroup('items').count().get(),
@@ -63,6 +63,9 @@ export const adminStats = onCall(async (req) => {
     db.getAll(...days14.map((d) => db.collection('stats').doc(d))),
     allAuthUsers(),
     db.collection('inviteRequests').orderBy('requestedAt', 'desc').limit(50).get(),
+    db.collection('active').where('day', '>=', days14[0]).get(),
+    db.collection('errors').where('day', '>=', days14[0]).get(),
+    db.collection('feedback').orderBy('at', 'desc').limit(30).get(),
   ])
 
   const byEmail = new Map(authUsers.filter((u) => u.email).map((u) => [u.email!.toLowerCase(), u]))
@@ -91,7 +94,29 @@ export const adminStats = onCall(async (req) => {
   })
   users.sort((a, b) => (b.lastActive ?? 0) - (a.lastActive ?? 0))
 
+  const usage14 = summarize(
+    days14,
+    stats.map((d) => (d.data()?.ev ?? {}) as Record<string, number>),
+    active.docs.map((d) => d.data() as ActiveDoc),
+    errors.docs.map((d) => ({ day: String(d.data().day), message: String(d.data().message ?? ''), version: String(d.data().version ?? ''), at: ms(d.data().at) ?? 0 })),
+  )
+  const invited = invites.docs.map((d) => byEmail.get(d.id))
+  const signIn = { google: 0, email: 0, notYet: 0 }
+  for (const u of invited) {
+    if (!u) signIn.notYet++
+    else if (u.providerData.some((p) => p.providerId === 'google.com')) signIn.google++
+    else signIn.email++
+  }
+
   return {
+    ...usage14,
+    signIn,
+    feedback: feedback.docs.map((d) => ({
+      id: d.id,
+      email: String(d.data().email ?? ''),
+      text: String(d.data().text ?? ''),
+      at: ms(d.data().at),
+    })),
     totals: { users: users.length, lists: lists.size, items: items.data().count },
     photosByDay: days14.map((day, i) => ({ day, photos: (stats[i].data()?.photos as number | undefined) ?? 0 })),
     photoCap: DAILY_PHOTO_CAP,
@@ -103,6 +128,69 @@ export const adminStats = onCall(async (req) => {
       note: String(d.data().note ?? ''),
     })),
   }
+})
+
+export interface ActiveDoc {
+  uid: string
+  day: string
+  installed?: boolean
+  version?: string
+}
+
+/** Roll the last 14 days of counts into what the admin screen shows. */
+export function summarize(
+  days: string[],
+  events: Record<string, number>[],
+  active: ActiveDoc[],
+  errors: { day: string; message: string; version: string; at: number }[],
+) {
+  const sum = (name: string) => events.reduce((n, ev) => n + (Number(ev[name]) || 0), 0)
+  const week = new Set(days.slice(-7))
+  const lastSeen = new Map<string, ActiveDoc>()
+  for (const a of [...active].sort((x, y) => x.day.localeCompare(y.day))) if (week.has(a.day)) lastSeen.set(a.uid, a)
+  const versions = new Map<string, number>()
+  for (const a of lastSeen.values()) versions.set(a.version || 'unknown', (versions.get(a.version || 'unknown') ?? 0) + 1)
+  const messages = new Map<string, { message: string; count: number; last: number; version: string }>()
+  for (const e of errors) {
+    const m = messages.get(e.message) ?? { message: e.message, count: 0, last: 0, version: e.version }
+    m.count++
+    if (e.at >= m.last) Object.assign(m, { last: e.at, version: e.version })
+    messages.set(e.message, m)
+  }
+  return {
+    byDay: days.map((day, i) => ({
+      day,
+      active: active.filter((a) => a.day === day).length,
+      added: (Number(events[i].addSuggested) || 0) + (Number(events[i].addTyped) || 0) + (Number(events[i].addPhoto) || 0),
+      checked: Number(events[i].checked) || 0,
+      errors: errors.filter((e) => e.day === day).length,
+    })),
+    weekActive: lastSeen.size,
+    weekInstalled: [...lastSeen.values()].filter((a) => a.installed).length,
+    versions: [...versions].map(([version, people]) => ({ version, people })).sort((a, b) => b.people - a.people),
+    events: {
+      addSuggested: sum('addSuggested'),
+      addTyped: sum('addTyped'),
+      addPhoto: sum('addPhoto'),
+      checked: sum('checked'),
+      cleared: sum('cleared'),
+      editCategory: sum('editCategory'),
+      editAisle: sum('editAisle'),
+      inviteSent: sum('inviteSent'),
+      photoNone: sum('photoNone'),
+      photoFailed: sum('photoFailed'),
+    },
+    errors: [...messages.values()].sort((a, b) => b.last - a.last).slice(0, 8),
+  }
+}
+
+/** A suggestion has been dealt with. */
+export const adminFeedbackDone = onCall(async (req) => {
+  await requireAdmin(req)
+  const id = String(req.data?.id ?? '')
+  if (!/^[\w-]{1,40}$/.test(id)) throw new HttpsError('invalid-argument', 'Missing id.')
+  await getFirestore().collection('feedback').doc(id).delete()
+  return { ok: true }
 })
 
 /** Let someone into the app (and back in, if they were removed). */

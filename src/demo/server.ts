@@ -1,4 +1,4 @@
-import type { AdminStats, AisleResult, KrogerStore, RequestStatus, TagResult } from '../lib/server'
+import type { AdminStats, AisleResult, KrogerStore, RequestStatus, TagResult, TrackReport } from '../lib/server'
 
 // The demo has no server; King Soopers aisles in the demo are sample data.
 export const serverAvailable = false
@@ -13,7 +13,32 @@ export async function readTag(_image: string, _mediaType: string, _listId: strin
 }
 
 export async function adminStats(): Promise<AdminStats> {
-  return { totals: { users: 0, lists: 0, items: 0 }, photosByDay: [], photoCap: 0, users: [], requests: [] }
+  return {
+    byDay: [],
+    weekActive: 0,
+    weekInstalled: 0,
+    versions: [],
+    events: {
+      addSuggested: 0,
+      addTyped: 0,
+      addPhoto: 0,
+      checked: 0,
+      cleared: 0,
+      editCategory: 0,
+      editAisle: 0,
+      inviteSent: 0,
+      photoNone: 0,
+      photoFailed: 0,
+    },
+    errors: [],
+    signIn: { google: 0, email: 0, notYet: 0 },
+    feedback: [],
+    totals: { users: 0, lists: 0, items: 0 },
+    photosByDay: [],
+    photoCap: 0,
+    users: [],
+    requests: [],
+  }
 }
 export async function adminInvite(_email: string) {
   return { ok: true }
@@ -29,4 +54,13 @@ export async function requestInvite(_email = '', _note = ''): Promise<{ status: 
 }
 export async function photoAvailable(_listId: string) {
   return false
+}
+export async function track(_report: TrackReport) {
+  return { ok: true }
+}
+export async function sendFeedback(_text: string, _version: string, _installed: boolean) {
+  return { ok: true }
+}
+export async function adminFeedbackDone(_id: string) {
+  return { ok: true }
 }

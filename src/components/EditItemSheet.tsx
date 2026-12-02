@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { count } from '../lib/metrics'
 import { CATEGORIES } from '../data/categories'
 import { formatPrice, parsePrice, priceChanges } from '../lib/price'
 import type { Item, PricePoint } from '../types'
@@ -39,8 +40,15 @@ export function EditItemSheet({
     const changes: Partial<Item> = {}
     if (name.trim() && name.trim() !== item.name) changes.name = name.trim()
     if (quantity !== item.quantity) changes.quantity = quantity.trim()
-    if (category !== item.category) changes.category = category
-    if (aisle !== item.aisle) changes.aisle = aisle.trim()
+    if (category !== item.category) {
+      changes.category = category
+      count('editCategory')
+    }
+    if (aisle.trim() !== item.aisle) {
+      changes.aisle = aisle.trim()
+      // Changing a known aisle, not filling in a missing one.
+      if (item.aisle) count('editAisle')
+    }
     if (note !== item.note) changes.note = note.trim()
     if (store !== item.store) changes.store = store
     const p = parsePrice(price)

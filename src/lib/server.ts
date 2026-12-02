@@ -70,7 +70,35 @@ export interface AdminUser {
   photos30: number
 }
 
+export interface UsageEvents {
+  addSuggested: number
+  addTyped: number
+  addPhoto: number
+  checked: number
+  cleared: number
+  editCategory: number
+  editAisle: number
+  inviteSent: number
+  photoNone: number
+  photoFailed: number
+}
+
+export interface Feedback {
+  id: string
+  email: string
+  text: string
+  at: number | null
+}
+
 export interface AdminStats {
+  byDay: { day: string; active: number; added: number; checked: number; errors: number }[]
+  weekActive: number
+  weekInstalled: number
+  versions: { version: string; people: number }[]
+  events: UsageEvents
+  errors: { message: string; count: number; last: number; version: string }[]
+  signIn: { google: number; email: number; notYet: number }
+  feedback: Feedback[]
   totals: { users: number; lists: number; items: number }
   photosByDay: { day: string; photos: number }[]
   photoCap: number
@@ -97,3 +125,21 @@ export const requestInvite = (email = '', note = '') =>
 /** Whether 📷 works on this list (you or its owner saved a Claude key). */
 export const photoAvailable = async (listId: string) =>
   (await call<{ listId: string }, { ok: boolean }>('photoAvailable', { listId })).ok
+
+export interface TrackReport {
+  counts: Partial<UsageEvents>
+  errors: string[]
+  installed: boolean
+  version: string
+}
+/** General usage counts (see lib/metrics.ts). */
+export const track = (report: TrackReport) => call<TrackReport, { ok: boolean }>('track', report)
+
+/** A suggestion or comment for the admin. */
+export const sendFeedback = (text: string, version: string, installed: boolean) =>
+  call<{ text: string; version: string; installed: boolean }, { ok: boolean }>('sendFeedback', {
+    text,
+    version,
+    installed,
+  })
+export const adminFeedbackDone = (id: string) => call<{ id: string }, { ok: boolean }>('adminFeedbackDone', { id })

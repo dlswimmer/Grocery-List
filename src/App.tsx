@@ -11,6 +11,7 @@ import { InstallTip } from './components/InstallTip'
 import { requestInvite, serverAvailable } from './lib/server'
 import { Welcome } from './components/Welcome'
 import { SignIn } from './components/SignIn'
+import { startMetrics } from './lib/metrics'
 
 const LAST_LIST = 'lastListId'
 
@@ -35,6 +36,7 @@ function Lists({ user }: { user: User }) {
   const [currentId, setCurrentId] = useState<string | null>(readLast)
   const [menuOpen, setMenuOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
+  useEffect(startMetrics, [])
 
   const current = lists?.find((l) => l.id === currentId) ?? lists?.[0] ?? null
 
