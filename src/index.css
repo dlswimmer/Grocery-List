@@ -208,6 +208,9 @@ input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: -1
 .usuals-row::-webkit-scrollbar { display: none; }
 .chip.usual { background: var(--accent-soft); color: var(--accent); border-color: transparent; font-size: 0.85rem; min-height: 34px; }
 
+.member-actions { display: flex; gap: 6px; flex-shrink: 0; }
+.install-tip { margin: 4px 12px 0; padding: 10px 12px; border-radius: 12px; background: var(--accent-soft); display: flex; align-items: center; gap: 10px; font-size: 0.9rem; }
+.install-tip > span { flex: 1; }
 .demo-welcome { margin: 4px 12px 0; padding: 12px 14px; border-radius: 12px; background: var(--accent-soft); display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
 .demo-welcome strong { color: var(--accent); }
 .demo-welcome ul { margin: 0; padding-left: 1.1rem; font-size: 0.9rem; display: flex; flex-direction: column; gap: 3px; }

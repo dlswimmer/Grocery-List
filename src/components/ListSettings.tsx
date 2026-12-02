@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { addMember, addStore, deleteList, removeMember, removeStore, updateList } from '../lib/db'
 import { normalizeEmail } from '../lib/text'
+import { inviteText } from '../lib/install'
 import type { GroceryList } from '../types'
 import { ConfirmButton } from './ConfirmButton'
 import { KrogerLink } from './KrogerLink'
@@ -23,6 +24,7 @@ export function ListSettings({
   const [newStore, setNewStore] = useState('')
   const [invite, setInvite] = useState('')
   const [error, setError] = useState<string | null>(null)
+  const [sent, setSent] = useState<string | null>(null)
   const isOwner = list.ownerId === uid
   const me = normalizeEmail(email)
 
@@ -49,6 +51,27 @@ export function ListSettings({
     }
     setInvite('')
     await run(() => addMember(list.id, value, email))
+    void sendInvite(value)
+  }
+
+  /** Send them the app's link, with how to sign in and install it. */
+  const sendInvite = async (to: string) => {
+    const url = window.location.origin
+    const text = inviteText(list.name, to, url)
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: 'Grocery list', text })
+        return
+      }
+    } catch (e) {
+      if ((e as Error).name === 'AbortError') return
+    }
+    try {
+      await navigator.clipboard.writeText(text)
+      setSent(`Invite copied. Paste it into a text or email to ${to}.`)
+    } catch {
+      window.location.href = `mailto:${to}?subject=${encodeURIComponent('Our grocery list')}&body=${encodeURIComponent(text)}`
+    }
   }
 
   return (
@@ -114,10 +137,17 @@ export function ListSettings({
                 {m}
                 {m === me && <span className="muted"> (you)</span>}
               </span>
-              {isOwner && m !== me && (
-                <button className="btn small" onClick={() => run(() => removeMember(list.id, m))}>
-                  Remove
-                </button>
+              {m !== me && (
+                <span className="member-actions">
+                  <button className="btn small" onClick={() => void sendInvite(m)}>
+                    Send invite
+                  </button>
+                  {isOwner && (
+                    <button className="btn small" onClick={() => run(() => removeMember(list.id, m))}>
+                      Remove
+                    </button>
+                  )}
+                </span>
               )}
             </li>
           ))}
@@ -142,8 +172,10 @@ export function ListSettings({
           </button>
         </form>
         <p className="muted small">
-          They'll see this list as soon as they sign in with that Google account.
+          They'll see this list as soon as they sign in with that Google account. Use Send invite to
+          text them the link and how to install it.
         </p>
+        {sent && <p className="muted small">{sent}</p>}
         {error && <p className="error">{error}</p>}
 
         <h3>Notifications</h3>

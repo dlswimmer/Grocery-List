@@ -3,17 +3,12 @@ import { deleteToken, getMessaging, getToken, isSupported } from 'firebase/messa
 import { doc, serverTimestamp, setDoc } from 'firebase/firestore'
 import { httpsCallable, getFunctions } from 'firebase/functions'
 import { app, auth, db } from '../firebase'
+import { isInstalled, isIos } from './install'
 
 const VAPID_KEY = import.meta.env.VITE_FIREBASE_VAPID_KEY
 
 export type PushState = 'unsupported' | 'needs-install' | 'off' | 'on' | 'blocked'
 
-function isIos() {
-  return /iphone|ipad|ipod/i.test(navigator.userAgent)
-}
-function isInstalled() {
-  return window.matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true
-}
 
 export async function pushState(): Promise<PushState> {
   if (!VAPID_KEY || !(await isSupported().catch(() => false))) {

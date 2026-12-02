@@ -7,6 +7,7 @@ import { createList, isInvited } from './lib/db'
 import { ListMenu } from './components/ListMenu'
 import { ListSettings } from './components/ListSettings'
 import { ListView } from './components/ListView'
+import { InstallTip } from './components/InstallTip'
 import { SignIn } from './components/SignIn'
 
 const LAST_LIST = 'lastListId'
@@ -64,7 +65,7 @@ function Lists({ user }: { user: User }) {
           {current.memberEmails.length > 1 ? '👥' : '⚙︎'}
         </button>
       </header>
-      {isDemo && <DemoWelcome />}
+      {isDemo ? <DemoWelcome /> : <InstallTip />}
       <main className="content">
         <ListView
           key={current.id}
