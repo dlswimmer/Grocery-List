@@ -1,0 +1,88 @@
+/**
+ * What changed in each version, newest first. Shown under Your lists →
+ * "What's new", and once on each phone after it updates.
+ *
+ * When a change people will notice ships, add a line to the newest entry, or
+ * start a new entry with the next version number. Plain words: this is for
+ * the people using the app.
+ */
+export interface Release {
+  version: string
+  date: string // YYYY-MM-DD
+  notes: string[]
+}
+
+export const CHANGELOG: Release[] = [
+  {
+    version: '1.7',
+    date: '2026-12-02',
+    notes: [
+      'A shelf-tag photo now picks the closest item on your list, so "Granny Smith Apples" wins over plain "Apples", and a different kind of apple never matches.',
+      'Open an item and tap 📷 "Scan the tag and get it" to save its price and barcode and put it in your cart in one step.',
+      'Suggestions you added yourselves are marked "yours".',
+      'List settings has "Copy today\'s trip log" to look back on a shopping trip.',
+      "You can see the app's version and what changed here.",
+    ],
+  },
+  {
+    version: '1.6',
+    date: '2026-12-02',
+    notes: [
+      'About 2,400 more built-in items for suggestions.',
+      'Scan a receipt to save what you paid and see your spending.',
+    ],
+  },
+  {
+    version: '1.5',
+    date: '2026-12-02',
+    notes: [
+      'A simpler start for new people, and friendlier invites that work without a Google account.',
+      'Send ideas or problems from Your lists → "Suggestions or problems?".',
+      'Step-by-step help for setting up photo reading.',
+    ],
+  },
+  {
+    version: '1.4',
+    date: '2026-12-02',
+    notes: [
+      'Sign in with an emailed link if you don\'t use Google.',
+      'Photo reading uses a Claude key saved in the app.',
+      'Ask for someone to be invited, and a welcome guide on first use.',
+    ],
+  },
+  {
+    version: '1.3',
+    date: '2026-12-01',
+    notes: ['The app moved to groceries.dlswimmer.com.', 'Send an invite with install steps from a list\'s settings.'],
+  },
+  {
+    version: '1.2',
+    date: '2026-12-01',
+    notes: [
+      'The list learns the order you walk each store.',
+      'Snap a shelf tag with 📷 to add the item with its price and barcode, and see price changes over time.',
+    ],
+  },
+  {
+    version: '1.1',
+    date: '2026-12-01',
+    notes: ['King Soopers aisles are looked up for you.', 'Tell everyone on the list when you\'re heading to the store.'],
+  },
+  {
+    version: '1.0',
+    date: '2026-11-30',
+    notes: ['Shared grocery lists that sync instantly, with suggestions and aisles remembered for each store.'],
+  },
+]
+
+export const VERSION = CHANGELOG[0].version
+
+/** Compare "1.10" and "1.9" as numbers. */
+export function newer(a: string, b: string) {
+  const x = a.split('.').map(Number)
+  const y = b.split('.').map(Number)
+  for (let i = 0; i < Math.max(x.length, y.length); i++) {
+    if ((x[i] ?? 0) !== (y[i] ?? 0)) return (x[i] ?? 0) > (y[i] ?? 0)
+  }
+  return false
+}

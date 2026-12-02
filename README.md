@@ -292,3 +292,10 @@ pushTokens/{fcmToken}                     ← one per phone with notifications o
 ## License
 
 MIT, including the built-in item catalog. See [LICENSE](LICENSE).
+
+## Versions and "What's new"
+
+`src/data/changelog.ts` lists each version's changes in plain words, newest
+first. The app shows the version and notes under Your lists → *What's new*,
+and a one-time banner on each phone after it updates. When a change people will
+notice ships, add a line to the newest entry or start the next version.

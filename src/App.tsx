@@ -10,6 +10,7 @@ import { ListView } from './components/ListView'
 import { InstallTip } from './components/InstallTip'
 import { requestInvite, serverAvailable } from './lib/server'
 import { Welcome } from './components/Welcome'
+import { UpdateBanner } from './components/WhatsNew'
 import { SignIn } from './components/SignIn'
 import { startMetrics } from './lib/metrics'
 
@@ -71,6 +72,7 @@ function Lists({ user }: { user: User }) {
       </header>
       {isDemo ? <DemoWelcome /> : <InstallTip />}
       {!isDemo && <Welcome />}
+      <UpdateBanner />
       <main className="content">
         <ListView
           key={current.id}
