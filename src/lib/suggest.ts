@@ -18,8 +18,10 @@ export interface Suggestion {
 /** Combine the built-in catalog with what this list has learned. Learned entries win. */
 export function buildIndex(learned: LearnedItem[], store: string): Suggestion[] {
   const byKey = new Map<string, Suggestion & { score: number }>()
-  for (const item of BUILT_IN_CATALOG) {
-    byKey.set(itemKey(item.name), { ...item, aisle: '', store: '', price: null, learned: false, score: 0 })
+  for (const { name, category, common } of BUILT_IN_CATALOG) {
+    // Everyday items rank just above the long tail; anything learned (score ≥ 1) ranks above both.
+    const score = common ? 0.5 : 0
+    byKey.set(itemKey(name), { name, category, aisle: '', store: '', price: null, learned: false, score })
   }
   for (const l of learned) {
     byKey.set(itemKey(l.name), {
