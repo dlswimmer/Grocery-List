@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 import { currentEmail, isDemo, signOutUser } from '../lib/session'
-import { inviteToApp, isAdmin, removeMyClaudeKey, saveMyClaudeKey } from '../lib/db'
-import { appInviteText, shareText } from '../lib/install'
-import { serverAvailable } from '../lib/server'
+import { isAdmin, removeMyClaudeKey, saveMyClaudeKey } from '../lib/db'
+import { requestInvite, serverAvailable } from '../lib/server'
+import { AdminSheet } from './AdminSheet'
 import { normalizeEmail } from '../lib/text'
 import type { GroceryList } from '../types'
 import { Sheet } from './Sheet'
@@ -28,6 +28,7 @@ export function ListMenu({
   const [note, setNote] = useState<string | null>(null)
   const me = currentEmail()
   const [admin, setAdmin] = useState(false)
+  const [adminOpen, setAdminOpen] = useState(false)
   useEffect(() => {
     if (!isDemo && me) void isAdmin(me).then(setAdmin)
   }, [me])
@@ -38,14 +39,19 @@ export function ListMenu({
       setNote('Enter their Google email address.')
       return
     }
-    await inviteToApp(who, me)
-    setInviteEmail('')
-    const how = await shareText(appInviteText(who, window.location.origin))
-    setNote(
-      how === 'copied'
-        ? `${who} can sign in now. The invite text is copied; paste it into a text or email.`
-        : `${who} can sign in now and start their own lists.`,
-    )
+    try {
+      const { status } = await requestInvite(who)
+      setInviteEmail('')
+      setNote(
+        status === 'already-in'
+          ? `${who} is already in the app. Share a list with them from its settings.`
+          : status === 'already-requested'
+            ? `${who} has already been asked for.`
+            : `Asked. You'll be able to share lists with ${who} once the admin approves.`,
+      )
+    } catch (e) {
+      setNote((e as Error).message)
+    }
   }
 
   const saveKey = async () => {
@@ -61,6 +67,8 @@ export function ListMenu({
       setNote((e as Error).message)
     }
   }
+
+  if (adminOpen) return <AdminSheet onClose={() => setAdminOpen(false)} />
 
   return (
     <Sheet title="Your lists" onClose={onClose}>
@@ -100,6 +108,14 @@ export function ListMenu({
         </button>
       </form>
       {admin && (
+        <div className="form">
+          <h3>Admin</h3>
+          <button className="btn" type="button" onClick={() => setAdminOpen(true)}>
+            People, invites and usage
+          </button>
+        </div>
+      )}
+      {!isDemo && serverAvailable && !admin && (
         <form
           className="form"
           onSubmit={(e) => {
@@ -107,8 +123,8 @@ export function ListMenu({
             void invite()
           }}
         >
-          <h3>Invite someone to the app</h3>
-          <p className="muted small">They can start their own lists. To share one of yours, use its settings instead.</p>
+          <h3>Ask to invite someone</h3>
+          <p className="muted small">The app's admin approves new people. Once they're in, you can share lists with them.</p>
           <div className="row">
             <input
               type="email"
@@ -119,7 +135,7 @@ export function ListMenu({
               autoCapitalize="off"
             />
             <button className="btn primary" type="submit">
-              Invite
+              Ask
             </button>
           </div>
         </form>

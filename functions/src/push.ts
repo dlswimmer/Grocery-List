@@ -19,7 +19,7 @@ export function firstName(displayName: string | undefined, email: string): strin
  * Send a notification to every device registered by the other members of a
  * list. Tokens that are no longer valid are deleted.
  */
-export async function notifyMembers(emails: string[], message: { title: string; body: string }) {
+export async function notifyMembers(emails: string[], message: { title: string; body: string }, tag = 'heading-out') {
   if (!emails.length) return { sent: 0 }
   const db = getFirestore()
   const snaps = await Promise.all(
@@ -31,7 +31,7 @@ export async function notifyMembers(emails: string[], message: { title: string; 
   const res = await getMessaging().sendEachForMulticast({
     tokens,
     webpush: {
-      notification: { ...message, icon: '/pwa-192.png', badge: '/pwa-192.png', tag: 'heading-out' },
+      notification: { ...message, icon: '/pwa-192.png', badge: '/pwa-192.png', tag },
       fcmOptions: { link: '/' },
     },
   })

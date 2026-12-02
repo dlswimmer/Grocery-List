@@ -8,6 +8,8 @@ import { ListMenu } from './components/ListMenu'
 import { ListSettings } from './components/ListSettings'
 import { ListView } from './components/ListView'
 import { InstallTip } from './components/InstallTip'
+import { requestInvite, serverAvailable } from './lib/server'
+import { Welcome } from './components/Welcome'
 import { SignIn } from './components/SignIn'
 
 const LAST_LIST = 'lastListId'
@@ -45,8 +47,8 @@ function Lists({ user }: { user: User }) {
     }
   }, [current])
 
-  const create = async (name: string) => {
-    const id = await createList(name, [], user.uid, user.email ?? '')
+  const create = async (name: string, stores: string[] = []) => {
+    const id = await createList(name, stores, user.uid, user.email ?? '')
     setCurrentId(id)
   }
 
@@ -66,6 +68,7 @@ function Lists({ user }: { user: User }) {
         </button>
       </header>
       {isDemo ? <DemoWelcome /> : <InstallTip />}
+      {!isDemo && <Welcome />}
       <main className="content">
         <ListView
           key={current.id}
@@ -97,8 +100,13 @@ function Lists({ user }: { user: User }) {
   )
 }
 
-function FirstList({ email, onCreate }: { email: string; onCreate: (name: string) => Promise<void> }) {
+const COMMON_STORES = ['Costco', 'Walmart', 'Target', 'King Soopers', 'Safeway', 'Sprouts', "Trader Joe's", 'Whole Foods', 'Aldi', "Sam's Club"]
+
+function FirstList({ email, onCreate }: { email: string; onCreate: (name: string, stores: string[]) => Promise<void> }) {
   const [name, setName] = useState('Groceries')
+  const [stores, setStores] = useState<string[]>([])
+  const [other, setOther] = useState('')
+  const [asked, setAsked] = useState<string | null>(null)
   const [invited, setInvited] = useState<boolean | null>(null)
   const [error, setError] = useState<string | null>(null)
   useEffect(() => {
@@ -111,15 +119,32 @@ function FirstList({ email, onCreate }: { email: string; onCreate: (name: string
       <main className="center-screen">
         <h1>Invite only</h1>
         <p className="muted">
-          This grocery list is invite only. Ask someone who uses it to share a list with{' '}
-          <strong>{email}</strong>. It shows up here as soon as they do.
+          This grocery list is invite only. Ask the app's admin to let in{' '}
+          <strong>{email}</strong>. Lists shared with you show up here once you're in.
         </p>
+        {serverAvailable && (
+          <button
+            className="btn primary"
+            disabled={asked !== null}
+            onClick={() =>
+              void requestInvite().then(
+                ({ status }) =>
+                  setAsked(status === 'already-in' ? 'You are in now. Reload the page.' : "Asked. You'll get in once the admin approves."),
+                (e: Error) => setAsked(e.message),
+              )
+            }
+          >
+            Ask for an invite
+          </button>
+        )}
+        {asked && <p className="muted">{asked}</p>}
         <button className="btn" onClick={() => void signOutUser()}>
           Use a different Google account
         </button>
       </main>
     )
   }
+  const toggle = (s: string) => setStores((cur) => (cur.includes(s) ? cur.filter((x) => x !== s) : [...cur, s]))
   return (
     <main className="center-screen">
       <h1>Start your first list</h1>
@@ -127,16 +152,35 @@ function FirstList({ email, onCreate }: { email: string; onCreate: (name: string
         Or ask whoever made your shared list to add your Google email in its settings.
       </p>
       <form
-        className="row"
+        className="form first-list"
         onSubmit={(e) => {
           e.preventDefault()
           setError(null)
-          onCreate(name).catch((err: Error) => setError(err.message))
+          const all = [...stores, ...other.split(',').map((s) => s.trim()).filter(Boolean)]
+          onCreate(name, all).catch((err: Error) => setError(err.message))
         }}
       >
-        <input value={name} onChange={(e) => setName(e.target.value)} aria-label="List name" />
+        <label>
+          List name
+          <input value={name} onChange={(e) => setName(e.target.value)} />
+        </label>
+        <span className="small">Where do you shop? Aisles are remembered for each store.</span>
+        <div className="store-picker wrap">
+          {COMMON_STORES.map((s) => (
+            <button
+              key={s}
+              type="button"
+              className={`chip ${stores.includes(s) ? 'on' : ''}`}
+              aria-pressed={stores.includes(s)}
+              onClick={() => toggle(s)}
+            >
+              {s}
+            </button>
+          ))}
+        </div>
+        <input value={other} onChange={(e) => setOther(e.target.value)} placeholder="Other stores (comma separated)" aria-label="Other stores" />
         <button className="btn primary" type="submit">
-          Create
+          Create list
         </button>
       </form>
       {error && <p className="error">{error}</p>}

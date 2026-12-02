@@ -56,3 +56,40 @@ export async function readTag(image: string, mediaType: string, listId: string):
   )
   return (await call({ image, mediaType, listId })).data.result
 }
+
+export interface AdminUser {
+  email: string
+  admin: boolean
+  invitedBy: string
+  invitedAt: number | null
+  lastActive: number | null
+  disabled: boolean
+  listsOwned: number
+  listsJoined: number
+  hasKey: boolean
+  photos30: number
+}
+
+export interface AdminStats {
+  totals: { users: number; lists: number; items: number }
+  photosByDay: { day: string; photos: number }[]
+  photoCap: number
+  users: AdminUser[]
+  requests: { email: string; requestedBy: string; requestedAt: number | null; note: string }[]
+}
+
+const call = async <In, Out>(name: string, data: In): Promise<Out> =>
+  (await httpsCallable<In, Out>(functions, name)(data)).data
+
+/** General usage for the admin screen (no list contents). */
+export const adminStats = () => call<Record<string, never>, AdminStats>('adminStats', {})
+export const adminInvite = (email: string) => call<{ email: string }, { ok: boolean }>('adminInvite', { email })
+export const adminRemoveUser = (email: string) =>
+  call<{ email: string }, { removedFromLists: number }>('adminRemoveUser', { email })
+export const adminDeclineRequest = (email: string) =>
+  call<{ email: string }, { ok: boolean }>('adminDeclineRequest', { email })
+
+export type RequestStatus = 'requested' | 'already-in' | 'already-requested'
+/** Ask the admin to invite `email` (or yourself, if you're not in yet). */
+export const requestInvite = (email = '', note = '') =>
+  call<{ email: string; note: string }, { status: RequestStatus }>('requestInvite', { email, note })

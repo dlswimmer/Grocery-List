@@ -7,6 +7,8 @@ import { BASE_HEADERS, findStores, KrogerError, lookupAisle, resetTokenCache, to
 import { firstName, headingOutMessage, notifyMembers } from './push.js'
 import Anthropic from '@anthropic-ai/sdk'
 import { MEDIA_TYPES, readShelfTag, type MediaType } from './shelf-tag.js'
+import { countPhoto, DAILY_PHOTO_CAP } from './usage.js'
+export { adminStats, adminInvite, adminRemoveUser, adminDeclineRequest, requestInvite } from './admin.js'
 
 initializeApp()
 
@@ -97,20 +99,20 @@ export const krogerAisle = onCall({ secrets: [KROGER_CLIENT_SECRET, KROGER_RELAY
  * Which Claude key pays for a photo on this list: the caller's own saved key,
  * else the key the list's owner saved (so a household shares the owner's key).
  */
-async function photoKey(uid: string, email: string, listId: string): Promise<string> {
+async function photoKey(uid: string, email: string, listId: string): Promise<{ key: string; payer: string }> {
   const db = getFirestore()
   const keyOf = async (id: string) => {
     const k = (await db.collection('userKeys').doc(id).get()).data()?.key
     return typeof k === 'string' && k.trim() ? k.trim() : null
   }
   const own = await keyOf(uid)
-  if (own) return own
+  if (own) return { key: own, payer: uid }
   const list = (await db.collection('lists').doc(listId).get()).data() as
     | { ownerId?: string; memberEmails?: string[] }
     | undefined
   if (!list?.memberEmails?.includes(email)) throw new HttpsError('permission-denied', "You're not on that list.")
   const owners = list.ownerId ? await keyOf(list.ownerId) : null
-  if (owners) return owners
+  if (owners) return { key: owners, payer: list.ownerId! }
   throw new HttpsError(
     'failed-precondition',
     'Photo reading needs a Claude API key. Add one in Your lists → Photo reading.',
@@ -122,7 +124,7 @@ export const readTag = onCall({ timeoutSeconds: 120 }, async (req) => {
   await requireInvited(req.auth)
   const listId = String(req.data?.listId ?? '')
   if (!/^[\w-]{1,40}$/.test(listId)) throw new HttpsError('invalid-argument', 'Missing list.')
-  const apiKey = await photoKey(req.auth!.uid, req.auth!.token.email!.toLowerCase(), listId)
+  const { key: apiKey, payer } = await photoKey(req.auth!.uid, req.auth!.token.email!.toLowerCase(), listId)
   const image = String(req.data?.image ?? '')
   const mediaType = String(req.data?.mediaType ?? '') as MediaType
   if (!MEDIA_TYPES.includes(mediaType) || !image || !/^[A-Za-z0-9+/=]+$/.test(image)) {
@@ -130,6 +132,9 @@ export const readTag = onCall({ timeoutSeconds: 120 }, async (req) => {
   }
   // The app shrinks photos first; this is about 3 MB of image.
   if (image.length > 4_000_000) throw new HttpsError('invalid-argument', 'That photo is too large.')
+  if (!(await countPhoto(payer))) {
+    throw new HttpsError('resource-exhausted', `That Claude key has read ${DAILY_PHOTO_CAP} photos today, the daily limit. Try again tomorrow.`)
+  }
   try {
     return { result: await readShelfTag(new Anthropic({ apiKey }), image, mediaType) }
   } catch (e) {
