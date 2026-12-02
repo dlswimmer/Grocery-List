@@ -104,6 +104,9 @@ export async function isInvited(_email: string): Promise<boolean> {
 }
 
 export async function inviteToApp(_email: string, _by: string) {}
+export async function isAdmin(_email: string) {
+  return false
+}
 export async function saveMyClaudeKey(_uid: string, _key: string) {}
 export async function removeMyClaudeKey(_uid: string) {}
 

@@ -141,6 +141,15 @@ export async function addMember(listId: string, email: string, by: string) {
   return updateDoc(doc(db, 'lists', listId), { memberEmails: arrayUnion(who) })
 }
 
+/** Whether you can invite new people to the app (admin: true, set in the console). */
+export async function isAdmin(email: string): Promise<boolean> {
+  try {
+    return (await getDoc(doc(db, 'allowedUsers', normalizeEmail(email)))).data()?.admin === true
+  } catch {
+    return false
+  }
+}
+
 /** Whether this email has been invited to the app. You can only check your own. */
 export async function isInvited(email: string): Promise<boolean> {
   try {

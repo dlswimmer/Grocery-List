@@ -1,6 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { currentEmail, isDemo, signOutUser } from '../lib/session'
-import { inviteToApp, removeMyClaudeKey, saveMyClaudeKey } from '../lib/db'
+import { inviteToApp, isAdmin, removeMyClaudeKey, saveMyClaudeKey } from '../lib/db'
 import { appInviteText, shareText } from '../lib/install'
 import { serverAvailable } from '../lib/server'
 import { normalizeEmail } from '../lib/text'
@@ -27,6 +27,10 @@ export function ListMenu({
   const [key, setKey] = useState('')
   const [note, setNote] = useState<string | null>(null)
   const me = currentEmail()
+  const [admin, setAdmin] = useState(false)
+  useEffect(() => {
+    if (!isDemo && me) void isAdmin(me).then(setAdmin)
+  }, [me])
 
   const invite = async () => {
     const who = normalizeEmail(inviteEmail)
@@ -95,7 +99,7 @@ export function ListMenu({
           Create list
         </button>
       </form>
-      {!isDemo && (
+      {admin && (
         <form
           className="form"
           onSubmit={(e) => {
@@ -130,7 +134,7 @@ export function ListMenu({
         >
           <h3>Photo reading</h3>
           <p className="muted small">
-            📷 uses the list owner's Claude key where they've allowed it. To use your own instead, paste a key from{' '}
+            📷 uses the app's Claude key on lists the app's admin owns. Elsewhere, paste your own key from{' '}
             <a href="https://platform.claude.com" target="_blank" rel="noreferrer">
               the Claude Console
             </a>

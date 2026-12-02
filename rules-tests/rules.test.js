@@ -46,7 +46,8 @@ beforeEach(async () => {
     })
     await setDoc(doc(db, 'lists/home/items/milk'), { name: 'Milk', checked: false })
     await setDoc(doc(db, 'lists/home/catalog/milk'), { name: 'Milk', category: 'Dairy & Eggs' })
-    for (const u of [OWNER, WIFE, FRIEND]) await setDoc(doc(db, `allowedUsers/${u.email}`), { invitedBy: 'admin' })
+    for (const u of [WIFE, FRIEND]) await setDoc(doc(db, `allowedUsers/${u.email}`), { invitedBy: 'admin' })
+    await setDoc(doc(db, `allowedUsers/${OWNER.email}`), { invitedBy: 'console', admin: true })
   })
 })
 
@@ -83,7 +84,12 @@ describe('lists', () => {
   it('members can rename and share', async () => {
     const db = as(WIFE)
     await assertSucceeds(updateDoc(doc(db, 'lists/home'), { name: 'House', stores: ['Costco', 'Walmart', 'King Soopers'] }))
-    await assertSucceeds(updateDoc(doc(db, 'lists/home'), { memberEmails: arrayUnion('kid@example.com') }))
+    await assertSucceeds(updateDoc(doc(db, 'lists/home'), { memberEmails: arrayUnion(FRIEND.email) }))
+  })
+  it("lists can only be shared with people already in the app", async () => {
+    await assertFails(updateDoc(doc(as(WIFE), 'lists/home'), { memberEmails: arrayUnion('kid@example.com') }))
+    await assertFails(updateDoc(doc(as(OWNER), 'lists/home'), { memberEmails: arrayUnion('kid@example.com') }))
+    await assertFails(updateDoc(doc(as(OWNER), 'lists/home'), { memberEmails: arrayUnion(FRIEND.email, 'kid@example.com') }))
   })
   it('members can save a walking order', async () => {
     await assertSucceeds(updateDoc(doc(as(WIFE), 'lists/home'), { 'walkOrder.costco': ['Produce', 'Frozen'] }))
@@ -162,17 +168,21 @@ describe('invites', () => {
     await assertFails(getDoc(doc(as(WIFE), `allowedUsers/${OWNER.email}`)))
     await assertFails(getDocs(collection(as(OWNER), 'allowedUsers')))
   })
-  it('invited people can invite others, signed as themselves', async () => {
-    await assertSucceeds(setDoc(doc(as(WIFE), 'allowedUsers/kid@example.com'), invite(WIFE)))
-    await assertFails(setDoc(doc(as(WIFE), 'allowedUsers/other@example.com'), invite(OWNER)))
-    await assertFails(setDoc(doc(as(WIFE), 'allowedUsers/Caps@example.com'), invite(WIFE)))
+  it('only admins can invite, signed as themselves', async () => {
+    await assertSucceeds(setDoc(doc(as(OWNER), 'allowedUsers/kid@example.com'), invite(OWNER)))
+    await assertFails(setDoc(doc(as(WIFE), 'allowedUsers/pal@example.com'), invite(WIFE)))
+    await assertFails(setDoc(doc(as(OWNER), 'allowedUsers/other@example.com'), invite(WIFE)))
+    await assertFails(setDoc(doc(as(OWNER), 'allowedUsers/Caps@example.com'), invite(OWNER)))
+  })
+  it('nobody can make themselves or others admin from the app', async () => {
+    await assertFails(setDoc(doc(as(OWNER), 'allowedUsers/kid@example.com'), { ...invite(OWNER), admin: true }))
   })
   it("people who weren't invited can't invite themselves or anyone", async () => {
     await assertFails(setDoc(doc(as(STRANGER), `allowedUsers/${STRANGER.email}`), invite(STRANGER)))
     await assertFails(setDoc(doc(as(STRANGER), 'allowedUsers/pal@example.com'), invite(STRANGER)))
   })
   it('invites cannot be changed or removed from the app', async () => {
-    await assertFails(setDoc(doc(as(WIFE), `allowedUsers/${FRIEND.email}`), invite(WIFE)))
+    await assertFails(setDoc(doc(as(OWNER), `allowedUsers/${FRIEND.email}`), invite(OWNER)))
     await assertFails(deleteDoc(doc(as(OWNER), `allowedUsers/${FRIEND.email}`)))
   })
 })
@@ -195,6 +205,6 @@ describe('your own Claude key', () => {
     await assertFails(setDoc(doc(as(STRANGER), `userKeys/${STRANGER.uid}`), key))
   })
   it("the app can't turn on the shared key for anyone", async () => {
-    await assertFails(setDoc(doc(as(WIFE), 'allowedUsers/kid@example.com'), { invitedBy: WIFE.email, invitedAt: 1, photos: true }))
+    await assertFails(setDoc(doc(as(OWNER), 'allowedUsers/kid@example.com'), { invitedBy: OWNER.email, invitedAt: 1, admin: true }))
   })
 })

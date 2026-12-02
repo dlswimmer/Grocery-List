@@ -49,8 +49,14 @@ export function ListSettings({
       setError('Enter the Google email address of the person to share with.')
       return
     }
+    setError(null)
+    try {
+      await addMember(list.id, value, email)
+    } catch {
+      setError(`${value} isn't using the app yet. Only the app's admin can invite new people; ask them to invite ${value} first.`)
+      return
+    }
     setInvite('')
-    await run(() => addMember(list.id, value, email))
     void sendInvite(value)
   }
 

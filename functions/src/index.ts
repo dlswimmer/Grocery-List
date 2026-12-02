@@ -99,7 +99,7 @@ export const krogerAisle = onCall({ secrets: [KROGER_CLIENT_SECRET, KROGER_RELAY
 /**
  * Which Claude key pays for a photo on this list: the caller's own key if they
  * saved one; otherwise the app's key, but only on lists whose owner has
- * `photos: true` on their allowedUsers record (set by hand in the console).
+ * `admin: true` on their allowedUsers record (set by hand in the console).
  */
 async function photoKey(uid: string, email: string, listId: string): Promise<string> {
   const db = getFirestore()
@@ -112,7 +112,7 @@ async function photoKey(uid: string, email: string, listId: string): Promise<str
   const ownerEmail = list.ownerId ? (await getAuth().getUser(list.ownerId).catch(() => null))?.email : undefined
   if (ownerEmail) {
     const owner = (await db.collection('allowedUsers').doc(ownerEmail.toLowerCase()).get()).data()
-    if (owner?.photos === true) return ANTHROPIC_API_KEY.value()
+    if (owner?.admin === true) return ANTHROPIC_API_KEY.value()
   }
   throw new HttpsError(
     'failed-precondition',

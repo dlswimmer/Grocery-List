@@ -30,6 +30,20 @@ service cloud.firestore {
       return isMemberOf(get(/databases/$(database)/documents/lists/$(listId)).data);
     }
 
+    // Only admins (admin: true on their allowedUsers record, set in the
+    // console) can let new people into the app.
+    function isAdmin() {
+      return isAllowed()
+        && get(/databases/$(database)/documents/allowedUsers/$(myEmail())).data.get('admin', false) == true;
+    }
+
+    // A list can be shared only with someone already in the app, one at a time.
+    function newMembersInvited(before, after) {
+      let added = after.memberEmails.removeAll(before.memberEmails);
+      return added.size() == 0
+        || (added.size() == 1 && exists(/databases/$(database)/documents/allowedUsers/$(added[0])));
+    }
+
     function validList(data) {
       return data.keys().hasOnly(['name', 'stores', 'walkOrder', 'walkLearned', 'kroger', 'ownerId', 'memberEmails', 'createdAt'])
         && data.name is string && data.name.size() > 0 && data.name.size() <= 100
@@ -49,12 +63,12 @@ service cloud.firestore {
       allow delete: if signedIn() && resource.data.uid == request.auth.uid;
     }
 
-    // One doc per invited email (lowercase). You can check your own; anyone
-    // already invited can invite someone else. Removing people is done in the console,
-    // and so is `photos: true`, which lets lists you own use the app's Claude key.
+    // One doc per invited email (lowercase). You can check your own; only admins
+    // invite new people. Removing people is done in the console, and so is
+    // `admin: true`, which also lets lists you own use the app's Claude key.
     match /allowedUsers/{email} {
       allow get: if signedIn() && email == myEmail();
-      allow create: if isAllowed()
+      allow create: if isAdmin()
         && email == email.lower()
         && request.resource.data.keys().hasOnly(['invitedBy', 'invitedAt'])
         && request.resource.data.invitedBy == myEmail();
@@ -79,11 +93,12 @@ service cloud.firestore {
         && request.resource.data.ownerId == request.auth.uid
         && request.resource.data.memberEmails == [myEmail()];
 
-      // Any member can rename, edit the stores, or share with someone new.
-      // Only the owner can remove other people; anyone can remove themselves.
+      // Any member can rename, edit the stores, or share with someone already
+      // in the app. Only the owner can remove other people; anyone can leave.
       allow update: if isMemberOf(resource.data)
         && validList(request.resource.data)
         && request.resource.data.ownerId == resource.data.ownerId
+        && newMembersInvited(resource.data, request.resource.data)
         && (
           request.resource.data.memberEmails.hasAll(resource.data.memberEmails)
           || resource.data.ownerId == request.auth.uid

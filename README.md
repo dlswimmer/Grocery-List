@@ -139,9 +139,12 @@ Firestore console (Firestore Database → Data → *Start collection*):
 - Collection ID: `allowedUsers`
 - Document ID: your Google email, all lowercase
 - Field: `invitedBy` (string) = `admin`
+- Field: `admin` (boolean) = `true`
 
-Everyone else gets in when someone shares a list with them. To remove someone,
-delete their `allowedUsers` document and remove them from your lists.
+Admins invite everyone else (Your lists → *Invite someone to the app*, or by
+sharing a list with them). Lists an admin owns use the app's Claude key for
+photos; everyone else can save their own key under *Photo reading*. To remove
+someone, delete their `allowedUsers` document and remove them from your lists.
 
 ### Security rules
 
@@ -150,10 +153,12 @@ accounts with a verified email that is in a list's `memberEmails`:
 
 - Only members can read a list, its items, or what it has learned.
 - **Invite only.** Only emails in the `allowedUsers` collection can start lists
-  or use the server features (King Soopers lookup, notifications). Sharing a
-  list with someone invites them. Nobody can invite themselves.
+  or use the server features (King Soopers lookup, notifications). Only admins
+  (`admin: true`, set in the console) can invite new people.
+- Lists can only be shared with people already in the app.
+- Saved Claude keys (`userKeys/{uid}`) are write-only; only the server reads them.
 - Invited people can create a list, but only with themselves as the only member and owner.
-- Any member can rename the list, edit its stores, or share it with someone new.
+- Any member can rename the list, edit its stores, or share it.
 - Only the owner can remove other members or delete the list. Anyone can leave.
 - Nobody can change a list's owner.
 - A phone can save its own notification token. Nobody can read tokens; only
