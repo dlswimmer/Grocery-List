@@ -282,3 +282,4 @@ textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
 .bar span { display: block; width: 100%; background: var(--accent); border-radius: 3px; min-height: 0; }
 .admin-meta { display: block; }
 .admin-users li { align-items: flex-start; }
+.sign-in-email { width: 100%; max-width: 360px; text-align: left; }
