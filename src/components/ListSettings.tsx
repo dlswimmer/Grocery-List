@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { addMember, addStore, deleteList, removeMember, removeStore, updateList } from '../lib/db'
 import { normalizeEmail } from '../lib/text'
-import { inviteText } from '../lib/install'
+import { inviteText, shareText } from '../lib/install'
 import type { GroceryList } from '../types'
 import { ConfirmButton } from './ConfirmButton'
 import { KrogerLink } from './KrogerLink'
@@ -49,27 +49,23 @@ export function ListSettings({
       setError('Enter the Google email address of the person to share with.')
       return
     }
+    setError(null)
+    try {
+      await addMember(list.id, value, email)
+    } catch {
+      setError(`${value} isn't using the app yet. Only the app's admin can invite new people; ask them to invite ${value} first.`)
+      return
+    }
     setInvite('')
-    await run(() => addMember(list.id, value, email))
     void sendInvite(value)
   }
 
   /** Send them the app's link, with how to sign in and install it. */
   const sendInvite = async (to: string) => {
-    const url = window.location.origin
-    const text = inviteText(list.name, to, url)
-    try {
-      if (navigator.share) {
-        await navigator.share({ title: 'Grocery list', text })
-        return
-      }
-    } catch (e) {
-      if ((e as Error).name === 'AbortError') return
-    }
-    try {
-      await navigator.clipboard.writeText(text)
-      setSent(`Invite copied. Paste it into a text or email to ${to}.`)
-    } catch {
+    const text = inviteText(list.name, to, window.location.origin)
+    const how = await shareText(text)
+    if (how === 'copied') setSent(`Invite copied. Paste it into a text or email to ${to}.`)
+    if (how === 'failed') {
       window.location.href = `mailto:${to}?subject=${encodeURIComponent('Our grocery list')}&body=${encodeURIComponent(text)}`
     }
   }

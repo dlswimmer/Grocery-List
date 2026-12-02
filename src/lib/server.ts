@@ -48,9 +48,11 @@ export interface TagResult {
 }
 
 /** Read a shelf tag or product photo (base64, no data: prefix). */
-export async function readTag(image: string, mediaType: string): Promise<TagResult | null> {
-  const call = httpsCallable<{ image: string; mediaType: string }, { result: TagResult | null }>(functions, 'readTag', {
-    timeout: 120_000,
-  })
-  return (await call({ image, mediaType })).data.result
+export async function readTag(image: string, mediaType: string, listId: string): Promise<TagResult | null> {
+  const call = httpsCallable<{ image: string; mediaType: string; listId: string }, { result: TagResult | null }>(
+    functions,
+    'readTag',
+    { timeout: 120_000 },
+  )
+  return (await call({ image, mediaType, listId })).data.result
 }

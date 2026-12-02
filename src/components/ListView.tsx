@@ -303,7 +303,7 @@ export function ListView({
     setReading(true)
     try {
       const { data, mediaType } = await shrinkPhoto(photo)
-      const r = await readTag(data, mediaType)
+      const r = await readTag(data, mediaType, list.id)
       if (!r) {
         flash("Couldn't find a product in that photo")
         return

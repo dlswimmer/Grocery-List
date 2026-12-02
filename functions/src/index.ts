@@ -20,8 +20,6 @@ const KROGER_CLIENT_ID = defineString('KROGER_CLIENT_ID')
 // small Cloudflare Worker (relay/kroger-relay.js). Sign-in still goes direct.
 const KROGER_RELAY_URL = defineString('KROGER_RELAY_URL')
 const KROGER_RELAY_KEY = defineSecret('KROGER_RELAY_KEY')
-// Claude API key for reading shelf-tag photos. Set with functions:secrets:set ANTHROPIC_API_KEY.
-const ANTHROPIC_API_KEY = defineSecret('ANTHROPIC_API_KEY')
 
 /** fetch, but sent through the relay. */
 const viaRelay: typeof fetch = (input, init) => {
@@ -95,9 +93,36 @@ export const krogerAisle = onCall({ secrets: [KROGER_CLIENT_SECRET, KROGER_RELAY
   return { result: await fromKroger('product search', (auth) => lookupAisle(auth, locationId, term, viaRelay, BASE_HEADERS, category, upc)) }
 })
 
+/**
+ * Which Claude key pays for a photo on this list: the caller's own saved key,
+ * else the key the list's owner saved (so a household shares the owner's key).
+ */
+async function photoKey(uid: string, email: string, listId: string): Promise<string> {
+  const db = getFirestore()
+  const keyOf = async (id: string) => {
+    const k = (await db.collection('userKeys').doc(id).get()).data()?.key
+    return typeof k === 'string' && k.trim() ? k.trim() : null
+  }
+  const own = await keyOf(uid)
+  if (own) return own
+  const list = (await db.collection('lists').doc(listId).get()).data() as
+    | { ownerId?: string; memberEmails?: string[] }
+    | undefined
+  if (!list?.memberEmails?.includes(email)) throw new HttpsError('permission-denied', "You're not on that list.")
+  const owners = list.ownerId ? await keyOf(list.ownerId) : null
+  if (owners) return owners
+  throw new HttpsError(
+    'failed-precondition',
+    'Photo reading needs a Claude API key. Add one in Your lists → Photo reading.',
+  )
+}
+
 /** Read a shelf tag or product photo: name, brand, price and section. */
-export const readTag = onCall({ secrets: [ANTHROPIC_API_KEY], timeoutSeconds: 120 }, async (req) => {
+export const readTag = onCall({ timeoutSeconds: 120 }, async (req) => {
   await requireInvited(req.auth)
+  const listId = String(req.data?.listId ?? '')
+  if (!/^[\w-]{1,40}$/.test(listId)) throw new HttpsError('invalid-argument', 'Missing list.')
+  const apiKey = await photoKey(req.auth!.uid, req.auth!.token.email!.toLowerCase(), listId)
   const image = String(req.data?.image ?? '')
   const mediaType = String(req.data?.mediaType ?? '') as MediaType
   if (!MEDIA_TYPES.includes(mediaType) || !image || !/^[A-Za-z0-9+/=]+$/.test(image)) {
@@ -106,11 +131,11 @@ export const readTag = onCall({ secrets: [ANTHROPIC_API_KEY], timeoutSeconds: 12
   // The app shrinks photos first; this is about 3 MB of image.
   if (image.length > 4_000_000) throw new HttpsError('invalid-argument', 'That photo is too large.')
   try {
-    return { result: await readShelfTag(new Anthropic({ apiKey: ANTHROPIC_API_KEY.value() }), image, mediaType) }
+    return { result: await readShelfTag(new Anthropic({ apiKey }), image, mediaType) }
   } catch (e) {
     console.error('Reading shelf tag failed', e)
     if (e instanceof Anthropic.RateLimitError) throw new HttpsError('resource-exhausted', 'Too many photos at once. Try again in a minute.')
-    if (e instanceof Anthropic.AuthenticationError) throw new HttpsError('failed-precondition', 'The photo reader key is not set up right.')
+    if (e instanceof Anthropic.AuthenticationError) throw new HttpsError('failed-precondition', 'That Claude API key was refused. Check it in Your lists → Photo reading.')
     throw new HttpsError('unavailable', "Couldn't read the photo. Try again.")
   }
 })

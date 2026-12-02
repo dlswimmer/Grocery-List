@@ -8,6 +8,6 @@ export async function findKrogerStores(_zip: string): Promise<KrogerStore[]> {
 export async function krogerAisle(_locationId: string, _term: string, _category = '', _upc = ''): Promise<AisleResult | null> {
   return null
 }
-export async function readTag(_image: string, _mediaType: string): Promise<TagResult | null> {
+export async function readTag(_image: string, _mediaType: string, _listId: string): Promise<TagResult | null> {
   return null
 }

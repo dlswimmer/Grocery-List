@@ -112,15 +112,42 @@ export function learnAisle(listId: string, store: string, name: string, aisle: s
   logPrice(listId, store, name, price)
 }
 
+/** Let someone use the app (start their own lists), without sharing a list. */
+export async function inviteToApp(email: string, by: string) {
+  // If they were already invited this write is refused (invites can't be
+  // changed), which is fine: they're in either way.
+  await setDoc(doc(db, 'allowedUsers', normalizeEmail(email)), {
+    invitedBy: normalizeEmail(by),
+    invitedAt: serverTimestamp(),
+  }).catch(() => undefined)
+}
+
+/**
+ * Save your own Claude API key for reading photos. Only the server can read it
+ * back (see firestore.rules), so the app can't show it again.
+ */
+export function saveMyClaudeKey(uid: string, key: string) {
+  return setDoc(doc(db, 'userKeys', uid), { key: key.trim(), updatedAt: serverTimestamp() })
+}
+
+export function removeMyClaudeKey(uid: string) {
+  return deleteDoc(doc(db, 'userKeys', uid))
+}
+
 /** Share a list. This also invites them to the app, so they can start lists of their own. */
 export async function addMember(listId: string, email: string, by: string) {
   const who = normalizeEmail(email)
-  // If they were already invited this write is refused (invites can't be
-  // changed), which is fine: sharing the list still works.
-  await setDoc(doc(db, 'allowedUsers', who), { invitedBy: normalizeEmail(by), invitedAt: serverTimestamp() }).catch(
-    () => undefined,
-  )
+  await inviteToApp(who, by)
   return updateDoc(doc(db, 'lists', listId), { memberEmails: arrayUnion(who) })
+}
+
+/** Whether you can invite new people to the app: you were added by hand in the console. */
+export async function isAdmin(email: string): Promise<boolean> {
+  try {
+    return (await getDoc(doc(db, 'allowedUsers', normalizeEmail(email)))).data()?.invitedBy === 'admin'
+  } catch {
+    return false
+  }
 }
 
 /** Whether this email has been invited to the app. You can only check your own. */
