@@ -151,7 +151,7 @@ export function AdminSheet({ onClose }: { onClose: () => void }) {
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="Their Google email"
+                placeholder="Their email"
                 aria-label="Email to invite"
                 autoCapitalize="off"
               />

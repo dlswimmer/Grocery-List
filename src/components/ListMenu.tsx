@@ -36,7 +36,7 @@ export function ListMenu({
   const invite = async () => {
     const who = normalizeEmail(inviteEmail)
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(who)) {
-      setNote('Enter their Google email address.')
+      setNote('Enter their email address.')
       return
     }
     try {
@@ -135,7 +135,7 @@ export function ListMenu({
                   type="email"
                   value={inviteEmail}
                   onChange={(e) => setInviteEmail(e.target.value)}
-                  placeholder="Their Google email"
+                  placeholder="Their email"
                   aria-label="Email to invite"
                   autoCapitalize="off"
                 />

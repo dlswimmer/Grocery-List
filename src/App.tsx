@@ -139,7 +139,7 @@ function FirstList({ email, onCreate }: { email: string; onCreate: (name: string
         )}
         {asked && <p className="muted">{asked}</p>}
         <button className="btn" onClick={() => void signOutUser()}>
-          Use a different Google account
+          Use a different account
         </button>
       </main>
     )
@@ -149,7 +149,7 @@ function FirstList({ email, onCreate }: { email: string; onCreate: (name: string
     <main className="center-screen">
       <h1>Start your first list</h1>
       <p className="muted">
-        Or ask whoever made your shared list to add your Google email in its settings.
+        Or ask whoever made your shared list to add your email in its settings.
       </p>
       <form
         className="form first-list"
