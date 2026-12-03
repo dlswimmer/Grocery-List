@@ -14,6 +14,14 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: '1.9',
+    date: '2026-12-02',
+    notes: [
+      'If you scan a tag from an item and the tag is for something else (Penne on "Rotini"), the app asks whether you got that instead, and only saves the barcode if you did.',
+      "Odd aisle numbers from King Soopers (like 353 for apples) aren't shown any more.",
+    ],
+  },
+  {
     version: '1.8',
     date: '2026-12-02',
     notes: [

@@ -3,6 +3,11 @@ import { formatAisle, krogerProductIds, pickAisle, type RawProduct } from './kro
 
 describe('formatAisle', () => {
   it('uses the aisle number', () => expect(formatAisle({ number: '14', description: 'AISLE 14' })).toBe('14'))
+  it('skips bin numbers', () => {
+    expect(formatAisle({ number: '353', description: 'PRODUCE' })).toBe('Produce')
+    expect(formatAisle({ number: '353' })).toBe('')
+    expect(formatAisle({ number: '105' })).toBe('105')
+  })
   it('names departments', () => expect(formatAisle({ number: '0', description: 'PRODUCE' })).toBe('Produce'))
   it('handles nothing', () => expect(formatAisle(undefined)).toBe(''))
 })

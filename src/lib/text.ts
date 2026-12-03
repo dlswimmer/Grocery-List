@@ -51,3 +51,12 @@ export function capitalize(s: string): string {
 export function storeKey(store: string): string {
   return store.trim().toLowerCase() || '_any'
 }
+
+/**
+ * An aisle worth showing. Kroger sometimes gives a bin or display number
+ * ("353" for apples) instead of an aisle (1–99) or department (100–199).
+ */
+export function usableAisle(aisle: string | undefined): string {
+  const a = (aisle ?? '').trim()
+  return /^\d+$/.test(a) && (Number(a) < 1 || Number(a) > 199) ? '' : a
+}

@@ -129,14 +129,23 @@ export function pickAisle(all: RawProduct[], category = ''): AisleResult | null 
   return { aisle: best[0], product: best[1].first.description ?? '', price: price || null }
 }
 
+/**
+ * Kroger numbers real aisles 1–99 and departments 100–199 (105 is produce at
+ * Flying Horse). Bigger numbers are bins or displays (Granny Smith apples
+ * came back as "353"), which don't help anyone find the item.
+ */
+export const MAX_AISLE = 199
+const usable = (n: string) => !/^\d+$/.test(n) || (Number(n) > 0 && Number(n) <= MAX_AISLE)
+
 /** { number: "14" } → "14"; { description: "PRODUCE" } → "Produce". */
 export function formatAisle(loc: RawAisle | undefined): string {
   if (!loc) return ''
   const n = (loc.number ?? '').trim()
-  if (n && n !== '0') return n
+  if (n && n !== '0' && usable(n)) return n
   const d = (loc.description ?? '').trim()
   if (!d) return ''
   const words = d.toLowerCase().replace(/^aisle\s+/, '')
+  if (!usable(words)) return ''
   return /^\d/.test(words) ? words : words.replace(/\b\w/g, (c) => c.toUpperCase())
 }
 

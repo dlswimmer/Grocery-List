@@ -60,3 +60,21 @@ export function noteFor(brand: string, name: string): string {
     .filter((w) => w && !inName.has(itemKey(w)))
     .join(' ')
 }
+
+const FILLER = new Set(['and', 'with', 'the', 'of', 'no', 'low', 'free', 'fresh', 'organic', 'plain', 'whole', 'mini', 'large', 'small'])
+
+/**
+ * Does a tag scanned from an item's own sheet look like that item? Lenient on
+ * purpose: any real word of the item's name in the tag's name or brand counts
+ * ("Pepperoni" fits a "Pepperoni Crackers" tag, "Goldfish" fits a Goldfish
+ * brand), so it only catches clear swaps like a Penne tag on "Rotini".
+ */
+export function tagFitsItem(tag: { name: string; brand: string; code?: string }, item: { name: string; barcode?: string | null }): boolean {
+  if (tag.code && item.barcode && tag.code === item.barcode) return true
+  const tagWords = new Set(itemKey(`${tag.name} ${tag.brand}`.replace(/[^\p{L}\p{N}\s]/gu, ' ')).split(' '))
+  const itemWords = itemKey(item.name.replace(/[^\p{L}\p{N}\s]/gu, ' '))
+    .split(' ')
+    .filter((w) => w.length > 2 && !FILLER.has(w))
+  if (!tag.name.trim() || !itemWords.length) return true
+  return itemWords.some((w) => tagWords.has(w))
+}
