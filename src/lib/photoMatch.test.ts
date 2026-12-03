@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { photoName } from './photoMatch'
+import { photoName, tagFitsItem } from './photoMatch'
 
 const item = (name: string, checked = false) => ({ name, checked })
 
@@ -47,5 +47,29 @@ describe('noteFor', () => {
   })
   it("doesn't use history for a more specific kind", () => {
     expect(photoName({ name: 'Milk', brand: '' }, [], ['Milk', 'Chocolate milk'])).toBe('Milk')
+  })
+})
+
+describe('tagFitsItem', () => {
+  const tag = (name: string, brand = '', code = '') => ({ name, brand, code })
+  it.each([
+    ['Granny Smith Apples', 'Kroger', 'Granny Smith apples'],
+    ['Celery Sticks', '', 'Celery'],
+    ['Baby Spinach', 'Simple Truth Organic', 'Spinach'],
+    ['Pepperoni Crackers', 'Private Selection', 'Pepperoni'],
+    ['Chicken Bone Broth', 'Simple Truth Organic Unsalted', 'No salt chicken bone broth'],
+    ['Granola Bars', 'Clif Kid Zbar', 'Breakfast bars'],
+    ['Sausage Egg & Cheese Croissant Sandwiches', 'Kroger', 'Breakfast Sandwiches'],
+    ['Cheddar Crackers', 'Pepperidge Farm Goldfish Whole Grain Cheddar', 'Goldfish'],
+    ['Plain Nonfat Greek Yogurt', '', 'Greek yogurt'],
+  ])('%s fits %s', (name, brand, item) => {
+    expect(tagFitsItem(tag(name, brand), { name: item })).toBe(true)
+  })
+  it('catches a different product', () => {
+    expect(tagFitsItem(tag('Penne Pasta', 'Barilla Protein+ Penne'), { name: 'Rotini' })).toBe(false)
+    expect(tagFitsItem(tag('Honeycrisp Apples'), { name: 'Bananas' })).toBe(false)
+  })
+  it('trusts a barcode the item already has', () => {
+    expect(tagFitsItem(tag('Pasta', '', '123'), { name: 'Rotini', barcode: '123' })).toBe(true)
   })
 })

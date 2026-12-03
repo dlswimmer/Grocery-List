@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import type { TagResult } from '../lib/server'
-import { noteFor } from '../lib/photoMatch'
+import { noteFor, tagFitsItem } from '../lib/photoMatch'
 import { count } from '../lib/metrics'
 import { CATEGORIES } from '../data/categories'
 import { formatPrice, parsePrice, priceChanges } from '../lib/price'
@@ -40,6 +40,8 @@ export function EditItemSheet({
   const [price, setPrice] = useState(typeof item.price === 'number' ? item.price.toFixed(2) : '')
   const [barcode] = useState(item.barcode ?? '')
   const [scan, setScan] = useState<'idle' | 'reading' | string>('idle')
+  /** A scanned tag that names something else: ask before saving it to this item. */
+  const [other, setOther] = useState<TagResult | null>(null)
   const photoRef = useRef<HTMLInputElement>(null)
   const priceSteps = priceChanges(priceHistory)
 
@@ -54,6 +56,11 @@ export function EditItemSheet({
       const r = await onScan(photo)
       if (!r) {
         setScan("Couldn't find a product in that photo. Try again closer to the tag.")
+        return
+      }
+      setScan('idle')
+      if (!tagFitsItem(r, { name, barcode: item.barcode })) {
+        setOther(r)
         return
       }
       const brand = noteFor(r.brand, name)
@@ -73,10 +80,21 @@ export function EditItemSheet({
     ? CATEGORIES
     : [...CATEGORIES, category]
 
-  const save = (scanned?: { price: string; barcode: string; note: string }) => {
+  /** Got the tag's product instead: rename this item to it and save the tag. */
+  const gotOther = (r: TagResult) => {
+    save({ price: r.price != null ? r.price.toFixed(2) : '', barcode: r.code, note: noteFor(r.brand, r.name) }, r.name)
+    if (!item.checked) onGot?.()
+  }
+  /** It really is this item (wrong tag in the photo): just put it in the cart. */
+  const gotThis = () => {
+    save()
+    if (!item.checked) onGot?.()
+  }
+
+  const save = (scanned?: { price: string; barcode: string; note: string }, newName = name) => {
     const v = { price, barcode, note, ...scanned }
     const changes: Partial<Item> = {}
-    if (name.trim() && name.trim() !== item.name) changes.name = name.trim()
+    if (newName.trim() && newName.trim() !== item.name) changes.name = newName.trim()
     if (quantity !== item.quantity) changes.quantity = quantity.trim()
     if (category !== item.category) {
       changes.category = category
@@ -160,6 +178,32 @@ export function EditItemSheet({
           </div>
         )}
         {scan !== 'idle' && scan !== 'reading' && <p className="muted small">{scan}</p>}
+        {other && (
+          <div className="scan-other">
+            <p className="small">
+              That tag says <strong>{[noteFor(other.brand, other.name), other.name].filter(Boolean).join(' ')}</strong>
+              {other.price != null ? ` (${formatPrice(other.price)})` : ''}, not {item.name}.
+            </p>
+            <div className="row">
+              <button type="button" className="btn small" onClick={() => gotOther(other)}>
+                Got {other.name} instead
+              </button>
+              <button type="button" className="btn small" onClick={gotThis}>
+                It's {item.name}
+              </button>
+              <button
+                type="button"
+                className="btn small"
+                onClick={() => {
+                  setOther(null)
+                  photoRef.current?.click()
+                }}
+              >
+                Scan again
+              </button>
+            </div>
+          </div>
+        )}
         {barcode && (
           <p className="muted small">
             {barcode.length >= 8 ? 'UPC' : 'Item #'} {barcode}

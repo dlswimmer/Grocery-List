@@ -24,7 +24,7 @@ import { estimateTotal, formatPrice } from '../lib/price'
 import { buildIndex } from '../lib/suggest'
 import { count } from '../lib/metrics'
 import { noteFor, photoName } from '../lib/photoMatch'
-import { itemKey, storeKey } from '../lib/text'
+import { itemKey, storeKey, usableAisle } from '../lib/text'
 import type { GroceryList, Item } from '../types'
 import { AddItemBar, type NewItem } from './AddItemBar'
 import { AislePrompt } from './AislePrompt'
@@ -121,7 +121,7 @@ export function ListView({
     const known = atStore.get(itemKey(i.name))
     return {
       ...i,
-      aisle: known?.aisle ?? '',
+      aisle: usableAisle(known?.aisle),
       price: typeof i.price === 'number' ? i.price : (known?.price ?? null),
     }
   }
