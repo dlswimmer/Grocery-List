@@ -14,6 +14,14 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: '1.8',
+    date: '2026-12-02',
+    notes: [
+      'Purchase history can show the things you buy most at the top: tap "Most bought".',
+      'Add several things from purchase history in a row. It stays open, and shows what\'s already on the list.',
+    ],
+  },
+  {
     version: '1.7',
     date: '2026-12-02',
     notes: [
