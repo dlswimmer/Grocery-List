@@ -8,9 +8,9 @@ const ago = (...days: number[]) => days.map((d) => now - d * DAY)
 describe('rhythm', () => {
   it('is null with no history', () => expect(rhythm([], now)).toBeNull())
   it('needs three trips before guessing a rhythm', () =>
-    expect(rhythm(ago(10, 3), now)).toEqual({ lastDays: 3, everyDays: null, due: false }))
+    expect(rhythm(ago(10, 3), now)).toEqual({ lastDays: 3, everyDays: null, due: false, times: 2 }))
   it('spots a weekly item that is due', () =>
-    expect(rhythm(ago(22, 15, 8), now)).toEqual({ lastDays: 8, everyDays: 7, due: true }))
+    expect(rhythm(ago(22, 15, 8), now)).toEqual({ lastDays: 8, everyDays: 7, due: true, times: 3 }))
   it('is not due early', () => expect(rhythm(ago(16, 9, 2), now)?.due).toBe(false))
   it('counts same-day checks once', () =>
     expect(rhythm([...ago(15, 8), now - 8 * DAY + 60_000], now)?.everyDays).toBeNull())

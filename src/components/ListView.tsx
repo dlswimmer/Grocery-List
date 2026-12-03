@@ -632,10 +632,8 @@ export function ListView({
       {showHistory && (
         <HistorySheet
           learned={learned}
-          onAdd={(l) => {
-            addLearned(l)
-            setShowHistory(false)
-          }}
+          onList={onListKeys}
+          onAdd={addLearned}
           onClose={() => setShowHistory(false)}
         />
       )}
