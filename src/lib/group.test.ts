@@ -52,3 +52,18 @@ describe('groupItems', () => {
     ])
   })
 })
+
+describe('placeItems', () => {
+  const it2 = (name: string, category: string) => ({ id: name, name, category, store: '', aisle: '', quantity: '', note: '', checked: false, addedBy: '' })
+  it('splits a section when its items are in different spots', async () => {
+    const { groupItems, placeItems } = await import('./group')
+    const groups = groupItems([it2('Apples', 'Produce'), it2('Bananas', 'Produce'), it2('Milk', 'Dairy & Eggs')], 'category')
+    const places: Record<string, number> = { Apples: 0, Milk: 0.5, Bananas: 1 }
+    const out = placeItems(groups, (i) => places[i.name])
+    expect(out.map((g) => [g.label, g.items.map((i) => i.name)])).toEqual([
+      ['Produce', ['Apples']],
+      ['Dairy & Eggs', ['Milk']],
+      ['Produce', ['Bananas']],
+    ])
+  })
+})

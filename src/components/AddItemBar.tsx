@@ -1,6 +1,8 @@
 import { useMemo, useRef, useState } from 'react'
 import { guessCategory, suggest, type Suggestion } from '../lib/suggest'
 import { count } from '../lib/metrics'
+import { parseSpoken } from '../lib/voice'
+import { speechSupported, useSpeech } from '../hooks/useSpeech'
 import { itemKey, parseEntry } from '../lib/text'
 import type { Item } from '../types'
 
@@ -21,6 +23,8 @@ export function AddItemBar({
   items,
   onAdd,
   onBulk,
+  onSeveral,
+  onMessage,
   onPhoto,
   reading = false,
 }: {
@@ -29,6 +33,10 @@ export function AddItemBar({
   onAdd: (item: NewItem, how?: 'suggested' | 'typed') => void
   /** Open the several-items sheet, optionally with pasted text. */
   onBulk: (text: string) => void
+  /** Add several things said or typed at once ("milk, eggs and bread"). */
+  onSeveral: (text: string, how: 'voice' | 'typed') => void
+  /** Show a short message (voice errors). */
+  onMessage: (text: string) => void
   /** Add from a photo of a shelf tag or product. Leave out where photos can't be read. */
   onPhoto?: (photo: File) => void
   /** A photo is being read. */
@@ -53,8 +61,22 @@ export function AddItemBar({
     inputRef.current?.focus()
   }
 
+  const speech = useSpeech((said) => onSeveral(said, 'voice'), onMessage)
+
   const submit = () => {
     if (!name) return
+    // "milk, eggs and bread" (or the keyboard's mic): add each, but only when
+    // every piece is something known, so "salt and vinegar chips" stays one item.
+    if (/,|\band\b/i.test(text)) {
+      const known = new Set(index.map((s) => itemKey(s.name)))
+      const pieces = parseSpoken(text, index.map((s) => s.name))
+      if (pieces.length > 1 && pieces.every((p) => known.has(itemKey(p.name)))) {
+        onSeveral(text, 'typed')
+        setText('')
+        inputRef.current?.focus()
+        return
+      }
+    }
     const exact = results.find((r) => itemKey(r.name) === itemKey(name))
     if (exact) add(exact, 'addTyped')
     else add({ name, category: guessCategory(index, name), aisle: '', store: '', price: null }, 'addTyped')
@@ -72,7 +94,8 @@ export function AddItemBar({
       >
         <input
           ref={inputRef}
-          value={text}
+          value={speech.listening ? speech.heard : text}
+          readOnly={speech.listening}
           onChange={(e) => setText(e.target.value)}
           onFocus={() => setFocused(true)}
           onBlur={() => setTimeout(() => setFocused(false), 150)}
@@ -84,14 +107,25 @@ export function AddItemBar({
               onBulk(pasted)
             }
           }}
-          placeholder="Add an item (e.g. 2 milk)"
+          placeholder={speech.listening ? 'Listening… say "milk, eggs and bread"' : 'Add an item (e.g. 2 milk)'}
           aria-label="Add an item"
           autoComplete="off"
           autoCorrect="off"
           autoCapitalize="sentences"
           enterKeyHint="done"
         />
-        {onPhoto && !name && (
+        {speechSupported && (!name || speech.listening) && (
+          <button
+            className={`btn ${speech.listening ? 'listening' : ''}`}
+            type="button"
+            onClick={() => (speech.listening ? speech.stop() : speech.start())}
+            aria-label={speech.listening ? 'Stop listening' : 'Add by voice'}
+            title='Say what you need, like "milk, eggs and bread"'
+          >
+            {speech.listening ? '■' : '🎤'}
+          </button>
+        )}
+        {onPhoto && !name && !speech.listening && (
           <>
             <button
               className="btn"
@@ -117,7 +151,7 @@ export function AddItemBar({
             />
           </>
         )}
-        {name && (
+        {name && !speech.listening && (
           <button className="btn primary" type="submit" aria-label="Add">
             Add
           </button>

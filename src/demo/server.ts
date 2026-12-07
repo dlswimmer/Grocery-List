@@ -31,6 +31,7 @@ export async function adminStats(): Promise<AdminStats> {
       addSuggested: 0,
       addTyped: 0,
       addPhoto: 0,
+      addVoice: 0,
       checked: 0,
       cleared: 0,
       editCategory: 0,

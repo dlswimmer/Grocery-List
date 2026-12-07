@@ -22,3 +22,8 @@ export function useReceipts(listId: string | null): Receipt[] {
   const all = useSyncExternalStore(subscribe, () => (listId && getState().receipts?.[listId]) || null)
   return all ? Object.values(all).sort((a, b) => b.date - a.date) : EMPTY
 }
+
+/** The demo saves on the phone right away, so nothing is ever waiting. */
+export function usePendingWrites(_listId: string | null): boolean {
+  return false
+}

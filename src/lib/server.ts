@@ -109,6 +109,7 @@ export interface UsageEvents {
   addSuggested: number
   addTyped: number
   addPhoto: number
+  addVoice: number
   checked: number
   cleared: number
   editCategory: number

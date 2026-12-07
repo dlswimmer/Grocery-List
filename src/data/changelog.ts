@@ -14,6 +14,16 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: '1.10',
+    date: '2026-12-06',
+    notes: [
+      'Tap 🎤 and say what you need, like "milk, eggs and bread". Each one is added with its section filled in. Typing "milk, eggs, bread" works too.',
+      "Each item learns its own spot in each store from the order you check things off, so two things in the same section can sit in different places. To move one yourself, tap ⇅ → Items on the list.",
+      'No signal in the store? Keep adding and checking things off. The app says when you\'re offline and syncs once you\'re back.',
+      'When someone sharing your list is shopping, the top of the list shows who\'s shopping and where, so you know to add last-minute things.',
+    ],
+  },
+  {
     version: '1.9',
     date: '2026-12-02',
     notes: [

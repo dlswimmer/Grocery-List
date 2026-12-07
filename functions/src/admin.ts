@@ -161,7 +161,7 @@ export function summarize(
     byDay: days.map((day, i) => ({
       day,
       active: active.filter((a) => a.day === day).length,
-      added: (Number(events[i].addSuggested) || 0) + (Number(events[i].addTyped) || 0) + (Number(events[i].addPhoto) || 0),
+      added: (Number(events[i].addSuggested) || 0) + (Number(events[i].addTyped) || 0) + (Number(events[i].addPhoto) || 0) + (Number(events[i].addVoice) || 0),
       checked: Number(events[i].checked) || 0,
       errors: errors.filter((e) => e.day === day).length,
     })),
@@ -172,6 +172,7 @@ export function summarize(
       addSuggested: sum('addSuggested'),
       addTyped: sum('addTyped'),
       addPhoto: sum('addPhoto'),
+      addVoice: sum('addVoice'),
       checked: sum('checked'),
       cleared: sum('cleared'),
       editCategory: sum('editCategory'),

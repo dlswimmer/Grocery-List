@@ -15,10 +15,19 @@ export interface GroceryList {
   walkLearned?: Record<string, Record<string, number>>
   /** Kroger-family store (King Soopers) each store is linked to, keyed like aisles. */
   kroger?: Record<string, { locationId: string; name: string }>
+  /** Who's shopping right now, by uid. Old entries are ignored (see SHOPPING_FRESH). */
+  shopping?: Record<string, Shopper>
   ownerId: string
   /** Lowercased Google emails of everyone who can see and edit this list. */
   memberEmails: string[]
   createdAt?: Timestamp
+}
+
+export interface Shopper {
+  name: string
+  store: string
+  /** Last check-off (ms since epoch). */
+  at: number
 }
 
 export interface PricePoint {
@@ -71,6 +80,10 @@ export interface LearnedItem {
   priceLog?: Record<string, PricePoint[]>
   /** UPC or store item number per store, from shelf-tag photos, keyed like `aisles`. */
   codes?: Record<string, string>
+  /** Where it is in the walk through each store, learned from trips (0 = first, 1 = last), keyed like `aisles`. */
+  walkPos?: Record<string, number>
+  /** Same, but put there by hand. Wins over walkPos. */
+  walkSet?: Record<string, number>
   useCount: number
   lastUsed?: Timestamp
   price?: number | null

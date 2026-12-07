@@ -1,5 +1,6 @@
 import { categoryRank } from '../data/categories'
 import type { Item } from '../types'
+import { orderByPosition } from './walk'
 
 export type GroupMode = 'aisle' | 'category'
 
@@ -71,4 +72,23 @@ export function groupItems(items: Item[], mode: GroupMode, order?: string[], lea
     )
     .map(({ sort: _sort, ...g }) => g)
   return learned?.length ? applyLearned(sorted, learned) : sorted
+}
+
+/**
+ * Reorder items by their own place in the store (learned from trips or set by
+ * hand), starting from the section order. Items without a place stay where the
+ * section order puts them. A section is split when its items are in different
+ * spots, so its heading can show up more than once.
+ */
+export function placeItems(groups: Group[], position: (i: Item) => number | undefined): Group[] {
+  const flat = groups.flatMap((g) => g.items.map((item) => ({ item, label: g.label })))
+  if (!flat.some((f) => position(f.item) !== undefined)) return groups
+  const ordered = orderByPosition(flat, (f) => position(f.item))
+  const out: Group[] = []
+  for (const { item: f } of ordered) {
+    const last = out[out.length - 1]
+    if (last && last.label === f.label) last.items.push(f.item)
+    else out.push({ key: `g:${f.label.toLowerCase()}#${out.length}`, label: f.label, items: [f.item] })
+  }
+  return out
 }

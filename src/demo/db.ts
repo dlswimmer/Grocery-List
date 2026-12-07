@@ -155,15 +155,17 @@ function learn(listId: string, atStore: string, item: ItemFacts, countUse: boole
   })
 }
 
-export function addItem(list: GroceryList, user: { uid: string; name: string }, atStore: string, item: ItemFacts & { quantity: string }) {
+export function addItem(list: GroceryList, user: { uid: string; name: string }, atStore: string, item: ItemFacts & { quantity: string }): string {
+  const id = newId()
   update((s) => {
     ;(s.items[list.id] ??= []).push({
-      id: newId(), name: item.name.trim(), category: item.category, store: item.store.trim(),
+      id, name: item.name.trim(), category: item.category, store: item.store.trim(),
       aisle: item.aisle.trim(), quantity: item.quantity.trim(), note: (item.note ?? '').trim(), checked: false, addedBy: user.uid, addedByName: user.name,
       price: item.price ?? null, barcode: item.barcode || null,
     })
   })
   learn(list.id, atStore, item, true)
+  return id
 }
 
 function patch(listId: string, itemId: string, changes: Partial<Item>) {
@@ -239,3 +241,36 @@ export function logTrip(_listId: string, _uid: string, _store: string, _ev: stri
 export async function readTripLog(_listId: string, _sinceMs: number): Promise<Record<string, unknown>[]> {
   return []
 }
+
+export async function saveItemPlaces(
+  listId: string,
+  store: string,
+  places: { name: string; category: string; pos: number }[],
+  field: 'walkPos' | 'walkSet',
+) {
+  update((s) => {
+    const cat = (s.catalog[listId] ??= {})
+    for (const { name, category, pos } of places) {
+      const key = itemKey(name)
+      if (!key) continue
+      const e = (cat[key] ??= { key, name: name.trim(), category, aisles: {}, useCount: 0 })
+      e[field] = { ...e[field], [storeKey(store)]: pos }
+    }
+  })
+}
+
+export async function clearItemPlaces(listId: string, store: string, names: string[]) {
+  update((s) => {
+    for (const name of names) {
+      const e = s.catalog[listId]?.[itemKey(name)]
+      if (e?.walkSet) {
+        const rest = { ...e.walkSet }
+        delete rest[storeKey(store)]
+        e.walkSet = rest
+      }
+    }
+  })
+}
+
+/** The demo has one person, so nobody else sees this. */
+export async function setShopping(_listId: string, _uid: string, _shopper: { name: string; store: string } | null) {}

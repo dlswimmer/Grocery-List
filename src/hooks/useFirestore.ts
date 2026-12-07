@@ -75,6 +75,22 @@ export function useItems(listId: string | null) {
   return items
 }
 
+/** Whether changes made on this phone to the list's items haven't reached the server yet. */
+export function usePendingWrites(listId: string | null) {
+  const [pending, setPending] = useState(false)
+  useEffect(() => {
+    setPending(false)
+    if (!listId) return
+    return onSnapshot(
+      itemsCol(listId),
+      { includeMetadataChanges: true },
+      (snap) => setPending(snap.metadata.hasPendingWrites),
+      () => undefined,
+    )
+  }, [listId])
+  return pending
+}
+
 export function useLearned(listId: string | null) {
   const [learned, setLearned] = useState<LearnedItem[]>([])
   useEffect(() => {
