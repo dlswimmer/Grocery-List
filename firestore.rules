@@ -143,6 +143,16 @@ service cloud.firestore {
           && request.resource.data.items is list
           && request.resource.data.items.size() <= 300;
       }
+
+      // Saved recipes, to put their ingredients on the list again.
+      match /recipes/{recipeId} {
+        allow read, delete: if memberOfList(listId);
+        allow create, update: if memberOfList(listId)
+          && request.resource.data.name is string
+          && request.resource.data.name.size() <= 120
+          && request.resource.data.ingredients is list
+          && request.resource.data.ingredients.size() <= 80;
+      }
     }
   }
 }

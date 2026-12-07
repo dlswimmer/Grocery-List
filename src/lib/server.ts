@@ -179,3 +179,13 @@ export const sendFeedback = (text: string, version: string, installed: boolean) 
     installed,
   })
 export const adminFeedbackDone = (id: string) => call<{ id: string }, { ok: boolean }>('adminFeedbackDone', { id })
+
+export interface RecipeResult {
+  name: string
+  /** Ingredient lines as the page writes them. */
+  ingredients: string[]
+  servings: string
+}
+/** A recipe's name and ingredients, read from a link to its page. */
+export const readRecipe = async (url: string) =>
+  (await call<{ url: string }, { result: RecipeResult }>('readRecipe', { url })).result

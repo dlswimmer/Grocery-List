@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import type { GroceryList, Item, LearnedItem, Receipt } from '../types'
+import type { GroceryList, Item, LearnedItem, Receipt, Recipe } from '../types'
 import { getState, subscribe } from './store'
 
 const EMPTY: never[] = []
@@ -26,4 +26,9 @@ export function useReceipts(listId: string | null): Receipt[] {
 /** The demo saves on the phone right away, so nothing is ever waiting. */
 export function usePendingWrites(_listId: string | null): boolean {
   return false
+}
+
+export function useRecipes(listId: string | null): Recipe[] {
+  const all = useSyncExternalStore(subscribe, () => (listId && getState().recipes?.[listId]) || null)
+  return all ? Object.values(all).sort((a, b) => (b.usedAt ?? 0) - (a.usedAt ?? 0)) : EMPTY
 }

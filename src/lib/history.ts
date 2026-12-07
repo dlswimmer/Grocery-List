@@ -34,3 +34,46 @@ export function daysAgo(days: number): string {
   if (days < 60) return `${Math.round(days / 7)} weeks ago`
   return `${Math.round(days / 30)} months ago`
 }
+
+export interface DueSuggestion {
+  key: string
+  name: string
+  everyDays: number
+  lastDays: number
+}
+
+/**
+ * Things bought on a rhythm (3+ trips) that are about due again and aren't on
+ * the list: "You usually buy Milk every 7 days. Add it?" Never added on its
+ * own; "Not now" hides one until it's bought again or another round passes.
+ */
+export function dueSuggestions(
+  learned: { key: string; name: string; boughtAt?: number[]; store?: string }[],
+  onList: Set<string>,
+  dismissed: Record<string, number>,
+  now = Date.now(),
+  max = 3,
+): DueSuggestion[] {
+  const out: (DueSuggestion & { over: number })[] = []
+  for (const l of learned) {
+    if (onList.has(l.key)) continue
+    const r = rhythm(l.boughtAt, now)
+    if (!r?.due || !r.everyDays) continue
+    // Long overdue (3+ rounds missed) means they've likely stopped buying it.
+    if (r.lastDays > r.everyDays * 3 + 7) continue
+    const hidAt = dismissed[l.key]
+    const lastBought = Math.max(...(l.boughtAt ?? [0]))
+    if (hidAt && hidAt > lastBought && now - hidAt < r.everyDays * DAY) continue
+    out.push({ key: l.key, name: l.name, everyDays: r.everyDays, lastDays: r.lastDays, over: r.lastDays / r.everyDays })
+  }
+  return out
+    .sort((a, b) => b.over - a.over)
+    .slice(0, max)
+    .map(({ over: _over, ...s }) => s)
+}
+
+export function everyText(days: number): string {
+  if (days === 1) return 'every day'
+  if (days % 7 === 0 && days <= 28) return days === 7 ? 'every week' : `every ${days / 7} weeks`
+  return `every ${days} days`
+}

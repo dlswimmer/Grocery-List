@@ -1,4 +1,4 @@
-import type { GroceryList, Item, LearnedItem } from '../types'
+import type { GroceryList, Item, LearnedItem, Recipe } from '../types'
 import type { ItemFacts, ReceiptSave } from '../lib/db'
 import { receiptId } from '../lib/receipt'
 import { itemKey, normalizeEmail, storeKey } from '../lib/text'
@@ -274,3 +274,24 @@ export async function clearItemPlaces(listId: string, store: string, names: stri
 
 /** The demo has one person, so nobody else sees this. */
 export async function setShopping(_listId: string, _uid: string, _shopper: { name: string; store: string } | null) {}
+
+export async function saveRecipe(listId: string, uid: string, r: Pick<Recipe, 'name' | 'url' | 'ingredients'>, id?: string) {
+  const rid = id ?? newId()
+  update((s) => {
+    ;((s.recipes ??= {})[listId] ??= {})[rid] = {
+      id: rid, name: r.name.trim(), url: r.url ?? '', ingredients: r.ingredients, addedBy: uid, usedAt: Date.now(),
+    }
+  })
+  return rid
+}
+export function recipeUsed(listId: string, id: string) {
+  update((s) => {
+    const r = s.recipes?.[listId]?.[id]
+    if (r) r.usedAt = Date.now()
+  })
+}
+export function deleteRecipe(listId: string, id: string) {
+  update((s) => {
+    delete s.recipes?.[listId]?.[id]
+  })
+}

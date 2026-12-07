@@ -3,6 +3,7 @@ import { guessCategory, suggest, type Suggestion } from '../lib/suggest'
 import { count } from '../lib/metrics'
 import { parseSpoken } from '../lib/voice'
 import { speechSupported, useSpeech } from '../hooks/useSpeech'
+import { isLink } from '../lib/ingredients'
 import { itemKey, parseEntry } from '../lib/text'
 import type { Item } from '../types'
 
@@ -65,6 +66,12 @@ export function AddItemBar({
 
   const submit = () => {
     if (!name) return
+    if (isLink(text)) {
+      // A recipe link: read its ingredients instead of adding the link as an item.
+      onBulk(text.trim())
+      setText('')
+      return
+    }
     // "milk, eggs and bread" (or the keyboard's mic): add each, but only when
     // every piece is something known, so "salt and vinegar chips" stays one item.
     if (/,|\band\b/i.test(text)) {
@@ -102,7 +109,7 @@ export function AddItemBar({
           onPaste={(e) => {
             const pasted = e.clipboardData.getData('text')
             // More than one item pasted: open the review sheet instead of one long name.
-            if (/\n/.test(pasted.trim()) || pasted.split(/[,;]/).length > 2) {
+            if (isLink(pasted) || /\n/.test(pasted.trim()) || pasted.split(/[,;]/).length > 2) {
               e.preventDefault()
               onBulk(pasted)
             }
