@@ -8,9 +8,9 @@ import {
   type Query,
   type QuerySnapshot,
 } from 'firebase/firestore'
-import { catalogCol, itemsCol, listsCol, receiptsCol } from '../lib/db'
+import { catalogCol, itemsCol, listsCol, receiptsCol, recipesCol } from '../lib/db'
 import { normalizeEmail } from '../lib/text'
-import type { GroceryList, Item, LearnedItem, Receipt } from '../types'
+import type { GroceryList, Item, LearnedItem, Receipt, Recipe } from '../types'
 
 export function useLists(email: string | null) {
   const [lists, setLists] = useState<GroceryList[] | null>(null)
@@ -103,4 +103,21 @@ export function useReceipts(listId: string | null) {
     )
   }, [listId])
   return receipts
+}
+
+/** Saved recipes, most recently used first. */
+export function useRecipes(listId: string | null) {
+  const [recipes, setRecipes] = useState<Recipe[]>([])
+  useEffect(() => {
+    setRecipes([])
+    if (!listId) return
+    return listen(recipesCol(listId), (snap) =>
+      setRecipes(
+        snap.docs
+          .map((d) => ({ name: '', ingredients: [], addedBy: '', ...d.data(), id: d.id }) as Recipe)
+          .sort((a, b) => (b.usedAt ?? 0) - (a.usedAt ?? 0)),
+      ),
+    )
+  }, [listId])
+  return recipes
 }

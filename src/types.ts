@@ -88,3 +88,16 @@ export interface Receipt {
   items: { name: string; price: number }[]
   scannedBy: string
 }
+
+/** lists/{listId}/recipes/{id}: a saved recipe, to put its ingredients on the list again. */
+export interface Recipe {
+  id: string
+  name: string
+  /** Where it came from, if it was read from a link. */
+  url?: string
+  /** Ingredient lines as written ("2 cups chopped onions"). */
+  ingredients: string[]
+  addedBy: string
+  /** Last time its ingredients went on the list (ms since epoch). */
+  usedAt?: number
+}

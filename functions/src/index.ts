@@ -9,6 +9,7 @@ import Anthropic from '@anthropic-ai/sdk'
 import { MEDIA_TYPES, readShelfTag, type MediaType } from './shelf-tag.js'
 import { readReceiptPhotos } from './receipt.js'
 import { countPhoto, DAILY_PHOTO_CAP } from './usage.js'
+import { fetchRecipe, RecipeError } from './recipe.js'
 export {
   adminStats,
   adminInvite,
@@ -226,4 +227,18 @@ export const headingOut = onCall(async (req) => {
   const others = list.memberEmails.filter((e) => e !== me)
   const who = firstName(req.auth!.token.name as string | undefined, me)
   return notifyMembers(others, headingOutMessage(who, store, list.name ?? 'the list'))
+})
+
+/** Read a recipe page's name and ingredients from a link (no Claude key needed). */
+export const readRecipe = onCall({ timeoutSeconds: 30 }, async (req) => {
+  await requireInvited(req.auth)
+  const url = String(req.data?.url ?? '').trim()
+  if (!url || url.length > 2000) throw new HttpsError('invalid-argument', 'Paste a link to a recipe.')
+  try {
+    return { result: await fetchRecipe(url) }
+  } catch (e) {
+    if (e instanceof RecipeError) throw new HttpsError('failed-precondition', e.message)
+    console.error('Reading recipe failed', url, e)
+    throw new HttpsError('unavailable', "Couldn't open that page. Copy the ingredients and paste them instead.")
+  }
 })

@@ -19,7 +19,7 @@ import {
   writeBatch,
 } from 'firebase/firestore'
 import { db } from '../firebase'
-import type { GroceryList, Item, LearnedItem } from '../types'
+import type { GroceryList, Item, LearnedItem, Recipe } from '../types'
 import { receiptId } from './receipt'
 import { itemKey, normalizeEmail, storeKey } from './text'
 
@@ -27,6 +27,7 @@ export const listsCol = () => collection(db, 'lists')
 export const itemsCol = (listId: string) => collection(db, 'lists', listId, 'items')
 export const catalogCol = (listId: string) => collection(db, 'lists', listId, 'catalog')
 export const receiptsCol = (listId: string) => collection(db, 'lists', listId, 'receipts')
+export const recipesCol = (listId: string) => collection(db, 'lists', listId, 'recipes')
 
 export async function createList(name: string, stores: string[], uid: string, email: string) {
   const ref = await addDoc(listsCol(), {
@@ -347,4 +348,22 @@ export async function saveReceipt(listId: string, uid: string, items: Item[], le
 
 export function deleteReceipt(listId: string, id: string) {
   return deleteDoc(doc(receiptsCol(listId), id))
+}
+
+/** Save a recipe (a new one, or changes to `id`). Returns its id. */
+export async function saveRecipe(listId: string, uid: string, r: Pick<Recipe, 'name' | 'url' | 'ingredients'>, id?: string) {
+  const data = { name: r.name.trim().slice(0, 120), url: r.url ?? '', ingredients: r.ingredients.slice(0, 80), usedAt: Date.now() }
+  if (id) {
+    await updateDoc(doc(db, 'lists', listId, 'recipes', id), data)
+    return id
+  }
+  return (await addDoc(recipesCol(listId), { ...data, addedBy: uid })).id
+}
+
+export function recipeUsed(listId: string, id: string) {
+  return updateDoc(doc(db, 'lists', listId, 'recipes', id), { usedAt: Date.now() })
+}
+
+export function deleteRecipe(listId: string, id: string) {
+  return deleteDoc(doc(db, 'lists', listId, 'recipes', id))
 }
