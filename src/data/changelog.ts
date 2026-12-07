@@ -14,6 +14,15 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: '1.10',
+    date: '2026-12-06',
+    notes: [
+      'Recipes: tap 🍳 Recipes, paste a link to a recipe (or its ingredients), untick what you already have, and the rest goes on the list in the right aisles. Saved recipes can be added again in one tap.',
+      'You can also paste a recipe link straight into the add box.',
+      '"Running low?" suggests things you usually buy about now, like milk every week. Nothing is added unless you tap + Add, and ✕ hides one until next time.',
+    ],
+  },
+  {
     version: '1.9',
     date: '2026-12-02',
     notes: [

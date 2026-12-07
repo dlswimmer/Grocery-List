@@ -147,6 +147,15 @@ describe('items and catalog', () => {
     await assertFails(setDoc(doc(as(STRANGER), 'lists/home/receipts/r3'), r))
     await assertSucceeds(deleteDoc(doc(as(WIFE), 'lists/home/receipts/r1')))
   })
+
+  it('members can save and remove recipes; others cannot see them', async () => {
+    const r = { name: 'Tacos', url: '', ingredients: ['1 lb chicken'], addedBy: WIFE.uid, usedAt: 1 }
+    await assertSucceeds(setDoc(doc(as(WIFE), 'lists/home/recipes/t'), r))
+    await assertFails(setDoc(doc(as(WIFE), 'lists/home/recipes/u'), { ...r, ingredients: 'chicken' }))
+    await assertFails(getDoc(doc(as(STRANGER), 'lists/home/recipes/t')))
+    await assertFails(setDoc(doc(as(STRANGER), 'lists/home/recipes/v'), r))
+    await assertSucceeds(deleteDoc(doc(as(WIFE), 'lists/home/recipes/t')))
+  })
 })
 
 describe('trip log', () => {

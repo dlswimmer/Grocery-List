@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from 'react'
 import { guessCategory, suggest, type Suggestion } from '../lib/suggest'
 import { count } from '../lib/metrics'
+import { isLink } from '../lib/ingredients'
 import { itemKey, parseEntry } from '../lib/text'
 import type { Item } from '../types'
 
@@ -55,6 +56,12 @@ export function AddItemBar({
 
   const submit = () => {
     if (!name) return
+    if (isLink(text)) {
+      // A recipe link: read its ingredients instead of adding the link as an item.
+      onBulk(text.trim())
+      setText('')
+      return
+    }
     const exact = results.find((r) => itemKey(r.name) === itemKey(name))
     if (exact) add(exact, 'addTyped')
     else add({ name, category: guessCategory(index, name), aisle: '', store: '', price: null }, 'addTyped')
@@ -79,7 +86,7 @@ export function AddItemBar({
           onPaste={(e) => {
             const pasted = e.clipboardData.getData('text')
             // More than one item pasted: open the review sheet instead of one long name.
-            if (/\n/.test(pasted.trim()) || pasted.split(/[,;]/).length > 2) {
+            if (isLink(pasted) || /\n/.test(pasted.trim()) || pasted.split(/[,;]/).length > 2) {
               e.preventDefault()
               onBulk(pasted)
             }

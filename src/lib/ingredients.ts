@@ -32,6 +32,11 @@ const PREP = new Set([
 /** Things a recipe lists that you don't buy. */
 const SKIP = new Set(['water', 'ice water', 'hot water', 'warm water', 'cold water'])
 
+/** A single web link (a recipe page), not a list. */
+export function isLink(text: string): boolean {
+  return /^https?:\/\/[^\s]+$/i.test(text.trim())
+}
+
 /** Split pasted text into lines: one per line, or comma-separated on a single line. */
 export function splitPasted(text: string): string[] {
   const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean)

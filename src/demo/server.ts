@@ -1,4 +1,4 @@
-import type { AdminStats, AisleResult, KrogerStore, ReceiptResult, RequestStatus, TagResult, TrackReport } from '../lib/server'
+import type { AdminStats, AisleResult, KrogerStore, ReceiptResult, RequestStatus, TagResult, TrackReport, RecipeResult } from '../lib/server'
 
 // The demo has no server; King Soopers aisles in the demo are sample data.
 export const serverAvailable = false
@@ -72,4 +72,8 @@ export async function sendFeedback(_text: string, _version: string, _installed: 
 }
 export async function adminFeedbackDone(_id: string) {
   return { ok: true }
+}
+
+export async function readRecipe(_url: string): Promise<RecipeResult> {
+  throw new Error("The demo can't open links. Paste the ingredients instead.")
 }

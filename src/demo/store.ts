@@ -2,7 +2,7 @@
  * Demo backend: keeps everything in this browser (localStorage) so the UI can
  * be tried with no Firebase project. Used only by `npm run build:demo`.
  */
-import type { GroceryList, Item, LearnedItem, Receipt } from '../types'
+import type { GroceryList, Item, LearnedItem, Receipt, Recipe } from '../types'
 import { itemKey } from '../lib/text'
 
 export const DEMO_UID = 'demo-you'
@@ -15,6 +15,7 @@ interface State {
   items: Record<string, Item[]>
   catalog: Record<string, Record<string, LearnedItem>>
   receipts?: Record<string, Record<string, Receipt>>
+  recipes?: Record<string, Record<string, Recipe>>
 }
 
 const KEY = 'grocery-demo-v6'
@@ -93,6 +94,14 @@ function seed(): State {
     ],
     items: { [listId]: items },
     catalog: { [listId]: learned },
+    recipes: {
+      [listId]: {
+        tacos: {
+          id: 'tacos', name: 'Chicken tacos', url: '', addedBy: PARTNER_UID, usedAt: daysAgo(9),
+          ingredients: ['1 lb chicken breasts', '8 small flour tortillas', '1 cup shredded cheddar cheese', '1 avocado', '1/2 cup salsa', '1 lime', 'Fresh cilantro'],
+        },
+      },
+    },
   }
 }
 

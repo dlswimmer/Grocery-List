@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { daysAgo, rhythm } from './history'
+import { daysAgo, dueSuggestions, everyText, rhythm } from './history'
 
 const DAY = 24 * 60 * 60 * 1000
 const now = Date.UTC(2026, 11, 1)
@@ -22,5 +22,29 @@ describe('daysAgo', () => {
     expect(daysAgo(1)).toBe('yesterday')
     expect(daysAgo(5)).toBe('5 days ago')
     expect(daysAgo(21)).toBe('3 weeks ago')
+  })
+})
+
+describe('dueSuggestions', () => {
+  const milk = { key: 'milk', name: 'Milk', boughtAt: ago(22, 15, 8) }
+  const eggs = { key: 'eggs', name: 'Eggs', boughtAt: ago(20, 13, 6) } // not due yet
+  const flour = { key: 'flour', name: 'Flour', boughtAt: ago(100, 93, 86) } // stopped buying it
+  const none = new Set<string>()
+  it('suggests what is due, and nothing else', () =>
+    expect(dueSuggestions([milk, eggs, flour], none, {}, now)).toEqual([
+      { key: 'milk', name: 'Milk', everyDays: 7, lastDays: 8 },
+    ]))
+  it('skips what is already on the list', () => expect(dueSuggestions([milk], new Set(['milk']), {}, now)).toEqual([]))
+  it('"Not now" hides it for a round', () => {
+    expect(dueSuggestions([milk], none, { milk: now - 2 * DAY }, now)).toEqual([])
+    expect(dueSuggestions([milk], none, { milk: now - 6 * DAY }, now)).toEqual([])
+    expect(dueSuggestions([milk], none, { milk: now - 7 * DAY - 1 }, now + 0)).toHaveLength(1)
+  })
+  it('a dismissal before the last purchase does not count', () =>
+    expect(dueSuggestions([milk], none, { milk: now - 9 * DAY }, now)).toHaveLength(1))
+  it('says how often in plain words', () => {
+    expect(everyText(7)).toBe('every week')
+    expect(everyText(14)).toBe('every 2 weeks')
+    expect(everyText(10)).toBe('every 10 days')
   })
 })

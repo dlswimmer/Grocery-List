@@ -4,14 +4,19 @@ import type { LearnedItem } from '../types'
 export function Usuals({
   items,
   onAdd,
+  onRecipes,
 }: {
   items: (LearnedItem & { due?: boolean })[]
   onAdd: (item: LearnedItem) => void
+  /** Open saved recipes. */
+  onRecipes: () => void
 }) {
-  if (!items.length) return null
   return (
     <div className="usuals">
-      <span className="usuals-label">Usuals</span>
+      <button className="chip add" onClick={onRecipes}>
+        🍳 Recipes
+      </button>
+      {items.length > 0 && <span className="usuals-label">Usuals</span>}
       <div className="usuals-row">
         {items.map((u) => (
           <button
