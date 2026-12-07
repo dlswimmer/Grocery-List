@@ -78,6 +78,46 @@ export function saveWalkLearned(listId: string, store: string, scores: Record<st
   return updateDoc(doc(db, 'lists', listId), first as FieldPath, value, ...rest)
 }
 
+/**
+ * Save where items are in the walk through a store: learned from a trip
+ * (walkPos) or moved by hand (walkSet).
+ */
+export async function saveItemPlaces(
+  listId: string,
+  store: string,
+  places: { name: string; category: string; pos: number }[],
+  field: 'walkPos' | 'walkSet',
+) {
+  if (!places.length) return
+  const batch = writeBatch(db)
+  for (const { name, category, pos } of places) {
+    const key = itemKey(name)
+    // Name and category too, in case it isn't in the catalog yet (autocomplete reads them).
+    if (key) batch.set(doc(catalogCol(listId), key), { key, name: name.trim(), category, [field]: { [storeKey(store)]: pos } }, { merge: true })
+  }
+  await batch.commit()
+}
+
+/** Forget hand-placed items at a store, so their learned places are used again. */
+export async function clearItemPlaces(listId: string, store: string, names: string[]) {
+  if (!names.length) return
+  const batch = writeBatch(db)
+  for (const name of names) {
+    const key = itemKey(name)
+    if (key) batch.set(doc(catalogCol(listId), key), { walkSet: { [storeKey(store)]: deleteField() } }, { merge: true })
+  }
+  await batch.commit()
+}
+
+/** Tell the others on the list you're shopping at a store now (null = done). */
+export function setShopping(listId: string, uid: string, shopper: { name: string; store: string } | null) {
+  return updateDoc(
+    doc(db, 'lists', listId),
+    new FieldPath('shopping', uid),
+    shopper ? { ...shopper, at: Date.now() } : deleteField(),
+  ).catch(() => undefined)
+}
+
 /** Forget a manual walking order, so the learned one is used again. */
 export function clearWalkOrder(listId: string, store: string) {
   return updateDoc(doc(db, 'lists', listId), new FieldPath('walkOrder', storeKey(store)), deleteField())
@@ -243,7 +283,7 @@ export function addItem(
   user: { uid: string; name: string },
   atStore: string,
   item: ItemFacts & { quantity: string },
-) {
+): string {
   const data: Omit<Item, 'id'> = {
     name: item.name.trim(),
     category: item.category,
@@ -259,8 +299,10 @@ export function addItem(
   }
   // Don't await: with the offline cache these resolve only once the server
   // acknowledges, but the UI updates immediately from the local write.
-  void addDoc(itemsCol(list.id), { ...data, createdAt: serverTimestamp(), checkedAt: null })
+  const ref = doc(itemsCol(list.id))
+  void setDoc(ref, { ...data, createdAt: serverTimestamp(), checkedAt: null })
   void learn(list.id, atStore, item, true)
+  return ref.id
 }
 
 export function updateItem(list: GroceryList, atStore: string, item: Item, changes: Partial<Omit<Item, 'id'>>) {

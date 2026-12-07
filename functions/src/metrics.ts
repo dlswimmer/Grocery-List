@@ -13,6 +13,7 @@ export const EVENTS = [
   'addSuggested', // tapped an autocomplete suggestion
   'addTyped', // typed a name and pressed Add
   'addPhoto', // added from a shelf-tag photo
+  'addVoice', // added by saying it
   'checked', // ticked off into the cart
   'cleared', // Clear cart
   'editCategory', // changed an item's category afterwards

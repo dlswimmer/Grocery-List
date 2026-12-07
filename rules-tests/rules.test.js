@@ -96,6 +96,10 @@ describe('lists', () => {
     await assertSucceeds(updateDoc(doc(as(WIFE), 'lists/home'), { 'walkOrder.costco': ['Produce', 'Frozen'] }))
     await assertFails(updateDoc(doc(as(WIFE), 'lists/home'), { walkOrder: 'nope' }))
   })
+  it("members can say they're shopping", async () => {
+    await assertSucceeds(updateDoc(doc(as(WIFE), 'lists/home'), { 'shopping.wife': { name: 'Sam', store: 'Costco', at: 1 } }))
+    await assertFails(updateDoc(doc(as(WIFE), 'lists/home'), { shopping: 'nope' }))
+  })
   it('only the owner can remove other members; anyone can leave', async () => {
     await assertFails(updateDoc(doc(as(WIFE), 'lists/home'), { memberEmails: arrayRemove(OWNER.email) }))
     await assertSucceeds(updateDoc(doc(as(WIFE), 'lists/home'), { memberEmails: arrayRemove(WIFE.email) }))

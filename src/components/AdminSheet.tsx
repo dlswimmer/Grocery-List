@@ -51,7 +51,7 @@ export function AdminSheet({ onClose }: { onClose: () => void }) {
   const maxPhotos = Math.max(1, ...(stats?.photosByDay.map((d) => d.photos) ?? [1]))
   const maxActive = Math.max(1, ...(stats?.byDay.map((d) => d.active) ?? [1]))
   const ev = stats?.events
-  const added = ev ? ev.addSuggested + ev.addTyped + ev.addPhoto : 0
+  const added = ev ? ev.addSuggested + ev.addTyped + ev.addPhoto + (ev.addVoice ?? 0) : 0
   const pct = (n: number, of: number) => (of ? `${Math.round((n / of) * 100)}%` : '–')
   const photosRead = stats?.photosByDay.reduce((n, d) => n + d.photos, 0) ?? 0
 
@@ -121,7 +121,8 @@ export function AdminSheet({ onClose }: { onClose: () => void }) {
               <ul className="usage-list">
                 <li>
                   <strong>{added}</strong> items added: {pct(ev.addSuggested, added)} picked from suggestions,{' '}
-                  {pct(ev.addTyped, added)} typed, {pct(ev.addPhoto, added)} from a photo
+                  {pct(ev.addTyped, added)} typed, {pct(ev.addPhoto, added)} from a photo,{' '}
+                  {pct(ev.addVoice ?? 0, added)} by voice
                 </li>
                 <li>
                   <strong>{ev.checked}</strong> checked off, <strong>{ev.cleared}</strong> carts cleared

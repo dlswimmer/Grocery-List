@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useItems, useLearned, useRecipes } from '../hooks/useFirestore'
+import { useItems, useLearned, usePendingWrites, useRecipes } from '../hooks/useFirestore'
 import { useWakeLock } from '../hooks/useWakeLock'
 import {
   addItem,
@@ -16,14 +16,18 @@ import {
   deleteRecipe,
   saveRecipe,
   saveWalkLearned,
+  saveItemPlaces,
+  clearItemPlaces,
+  setShopping,
   updateItem,
 } from '../lib/db'
 import { krogerAisle, photoAvailable, readReceipt, readRecipe, readTag, serverAvailable, type ReceiptResult } from '../lib/server'
 import { shrinkPhoto } from '../lib/photo'
 import { sendHeadingOut } from '../lib/push'
-import { groupItems, sectionOf, type GroupMode } from '../lib/group'
+import { groupItems, placeItems, sectionOf, type GroupMode } from '../lib/group'
 import { estimateTotal, formatPrice } from '../lib/price'
-import { buildIndex } from '../lib/suggest'
+import { buildIndex, guessCategory } from '../lib/suggest'
+import { parseSpoken } from '../lib/voice'
 import { count } from '../lib/metrics'
 import { noteFor, photoName } from '../lib/photoMatch'
 import { itemKey, storeKey, usableAisle } from '../lib/text'
@@ -38,7 +42,10 @@ import { SpendingSheet } from './SpendingSheet'
 import { dueSuggestions, rhythm } from '../lib/history'
 import { DueCard } from './DueCard'
 import { RecipesSheet } from './RecipesSheet'
-import { learnedOrder, learnFromTrip, loadTrip, recordCheck, saveTrip } from '../lib/walk'
+import { learnedOrder, learnFromTrip, learnItemsFromTrip, loadTrip, orderByPosition, recordCheck, saveTrip, type Trip } from '../lib/walk'
+import { useOnline } from '../hooks/useOnline'
+import { ShoppingNow } from './ShoppingNow'
+import { shoppersNow } from '../lib/shopping'
 import type { Matched } from '../lib/ingredients'
 import { ConfirmButton } from './ConfirmButton'
 import { EditItemSheet } from './EditItemSheet'
@@ -74,6 +81,15 @@ export function ListView({
 }) {
   const items = useItems(list.id)
   const learned = useLearned(list.id)
+  const online = useOnline()
+  const unsynced = usePendingWrites(list.id)
+  // Ticks each minute so "shopping now" banners go away on their own.
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const t = window.setInterval(() => setNow(Date.now()), 60_000)
+    return () => clearInterval(t)
+  }, [])
+  const shoppers = shoppersNow(list.shopping, uid, now)
   const [mode, setMode] = useState<GroupMode>(() => (read('groupMode') === 'category' ? 'category' : 'aisle'))
   // Which store this phone is shopping at. Per device, so two people can shop at different stores.
   const [store, setStore] = useState(() => read(`store:${list.id}`) ?? '')
@@ -162,20 +178,37 @@ export function ListView({
   ].slice(0, 4)
 
   // Learn this store's walking order from the order sections get checked off.
-  const learnFrom = (sections: string[]) => {
-    const changed = learnFromTrip(list.walkLearned?.[storeKey(current)] ?? {}, sections)
+  const learnFrom = (trip: Trip) => {
+    const changed = learnFromTrip(list.walkLearned?.[storeKey(current)] ?? {}, trip.sections)
     if (Object.keys(changed).length) void saveWalkLearned(list.id, current, changed)
+    // Each item's own spot, so things in one section can sit in different places.
+    const known = new Map(learned.map((l) => [itemKey(l.name), l]))
+    const placed = learnItemsFromTrip(Object.fromEntries(places.learnedAt), trip.items ?? [])
+    const rows = Object.entries(placed)
+      .filter(([key]) => known.has(key))
+      .map(([key, pos]) => ({ name: known.get(key)!.name, category: known.get(key)!.category, pos }))
+    if (rows.length) void saveItemPlaces(list.id, current, rows, 'walkPos').catch(() => undefined)
   }
-  const learnWalk = (section: string) => {
-    const r = recordCheck(loadTrip(list.id, storeKey(current)), section, Date.now())
-    if (r.ended) learnFrom(r.ended.sections)
+  const learnWalk = (section: string, name: string) => {
+    const r = recordCheck(loadTrip(list.id, storeKey(current)), section, Date.now(), itemKey(name))
+    if (r.ended) learnFrom(r.ended)
     saveTrip(list.id, storeKey(current), r.trip)
   }
   const endTrip = () => {
     if (!current) return
     const trip = loadTrip(list.id, storeKey(current))
-    if (trip) learnFrom(trip.sections)
+    if (trip) learnFrom(trip)
     saveTrip(list.id, storeKey(current), null)
+    void setShopping(list.id, uid, null)
+  }
+  // Tell the others on the list you're shopping, at most every few minutes.
+  const toldShopping = useRef(0)
+  const markShopping = () => {
+    if (!current || list.memberEmails.length < 2) return
+    const mine = list.shopping?.[uid]
+    if (mine && storeKey(mine.store) === storeKey(current) && Date.now() - toldShopping.current < 3 * 60 * 1000) return
+    toldShopping.current = Date.now()
+    void setShopping(list.id, uid, { name: userName, store: current })
   }
 
   const toggle = (item: Item) => {
@@ -189,7 +222,10 @@ export function ListView({
       left: open.length - (item.checked ? 0 : 1),
     })
     if (!item.checked) recordPurchase(list.id, item.name, current)
-    if (!item.checked && current) learnWalk(sectionOf(withAisle(item), mode))
+    if (!item.checked && current) {
+      learnWalk(sectionOf(withAisle(item), mode), item.name)
+      markShopping()
+    }
     if (!item.checked && current && !withAisle(item).aisle) setAskAisle(item.id)
     else if (askAisle === item.id) setAskAisle(null)
   }
@@ -238,15 +274,31 @@ export function ListView({
       cancelled = true
     }
   }, [kroger, current, missingKey, list.id, atStore, uid])
-  const groups = useMemo(
-    () => groupItems(visible, current ? mode : 'category', walkOrder, learnedWalk),
-    [visible, mode, current, walkOrder, learnedWalk],
-  )
+  // Each item's own spot at this store: put there by hand, else learned from trips.
+  const places = useMemo(() => {
+    const learnedAt = new Map<string, number>()
+    const set = new Map<string, number>()
+    if (current) {
+      const sk = storeKey(current)
+      for (const l of learned) {
+        if (typeof l.walkPos?.[sk] === 'number') learnedAt.set(itemKey(l.name), l.walkPos[sk])
+        if (typeof l.walkSet?.[sk] === 'number') set.set(itemKey(l.name), l.walkSet[sk])
+      }
+    }
+    return { learnedAt, set }
+  }, [learned, current])
+  const placeOf = (i: Item) => places.set.get(itemKey(i.name)) ?? places.learnedAt.get(itemKey(i.name))
+  const groups = useMemo(() => {
+    const bySection = groupItems(visible, current ? mode : 'category', walkOrder, learnedWalk)
+    return current ? placeItems(bySection, placeOf) : bySection
+    // placeOf only reads `places`.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visible, mode, current, walkOrder, learnedWalk, places])
   const editingItem = items.find((i) => i.id === editing)
 
-  const flash = (text: string, action?: { label: string; run: () => void }) => {
+  const flash = (text: string, action?: { label: string; run: () => void }, ms = 4000) => {
     setToast({ text, action })
-    window.setTimeout(() => setToast((t) => (t?.text === text ? null : t)), 4000)
+    window.setTimeout(() => setToast((t) => (t?.text === text ? null : t)), ms)
   }
 
   const remove = (item: Item) => {
@@ -329,6 +381,60 @@ export function ListView({
     flash(`Added ${added} item${added === 1 ? '' : 's'}${back ? `, moved ${back} back from the cart` : ''}`)
   }
 
+  /** Several things said ("milk, eggs and bread") or typed with commas: add each, with one Undo. */
+  const addSeveral = (text: string, how: 'voice' | 'typed') => {
+    const said = parseSpoken(text, index.map((s) => s.name))
+    if (!said.length) {
+      flash(`Didn't catch any items in "${text}". Try again.`)
+      return
+    }
+    const added: { id: string; name: string }[] = []
+    const back: Item[] = []
+    const already: string[] = []
+    for (const s of said) {
+      const known = index.find((x) => itemKey(x.name) === itemKey(s.name))
+      const existing = items.find((i) => itemKey(i.name) === itemKey(s.name))
+      log('add', { how, name: s.name, category: known?.category, said: how === 'voice' ? text : undefined })
+      if (how === 'voice') count('addVoice')
+      else count('addTyped')
+      if (existing && !existing.checked) {
+        already.push(existing.name)
+        continue
+      }
+      if (existing) {
+        setChecked(list.id, existing.id, false)
+        if (s.quantity && s.quantity !== existing.quantity) updateItem(list, current, existing, { quantity: s.quantity })
+        back.push(existing)
+        continue
+      }
+      const id = addItem(list, { uid, name: userName }, current, {
+        name: s.name,
+        category: known?.category ?? guessCategory(index, s.name),
+        aisle: known?.aisle ?? '',
+        store: known?.store ?? '',
+        price: known?.price ?? null,
+        quantity: s.quantity,
+      })
+      added.push({ id, name: s.name })
+    }
+    const names = [...added.map((a) => a.name), ...back.map((b) => b.name)]
+    const parts = [names.length && `Added ${names.join(', ')}`, already.length && `${already.join(', ')} already on the list`]
+    flash(
+      parts.filter(Boolean).join(' · '),
+      names.length
+        ? {
+            label: 'Undo',
+            run: () => {
+              added.forEach((a) => deleteItem(list.id, a.id))
+              back.forEach((b) => setChecked(list.id, b.id, true))
+              setToast(null)
+            },
+          }
+        : undefined,
+      7000,
+    )
+  }
+
   const onAdd = (n: NewItem, how: 'suggested' | 'typed' | 'photo' | 'usual' | 'due' = 'typed') => {
     log('add', { how, name: n.name, category: n.category, aisle: n.aisle, onlyAt: n.store || undefined })
     const existing = items.find((i) => itemKey(i.name) === itemKey(n.name))
@@ -345,7 +451,12 @@ export function ListView({
     }
     addItem(list, { uid, name: userName }, current, n)
     const where = [n.aisle ? `aisle ${n.aisle}` : n.category, n.store && `${n.store} only`].filter(Boolean).join(', ')
-    flash(`Added ${n.name} to ${where}`, { label: 'Change', run: () => editByName(n.name) })
+    // Someone's in the store now: let them know it'll show up for them.
+    const shopper = shoppers.find((s) => !n.store || storeKey(s.store) === storeKey(n.store))
+    flash(`Added ${n.name} to ${where}${shopper ? ` · ${shopper.name} will see it at ${shopper.store}` : ''}`, {
+      label: 'Change',
+      run: () => editByName(n.name),
+    })
   }
 
   const [reading, setReading] = useState(false)
@@ -484,9 +595,23 @@ export function ListView({
         items={items}
         onAdd={onAdd}
         onBulk={(t) => setBulkText(t)}
-        onPhoto={canPhoto ? (p) => void addFromPhoto(p) : undefined}
+        onSeveral={addSeveral}
+        onMessage={(m) => flash(m, undefined, 6000)}
+        onPhoto={canPhoto && online ? (p) => void addFromPhoto(p) : undefined}
         reading={reading}
       />
+      {!online ? (
+        <p className="sync-note offline" role="status">
+          📴 No signal. Keep adding and checking things off. It all syncs when you're back online.
+        </p>
+      ) : (
+        unsynced && (
+          <p className="sync-note muted small" role="status">
+            Syncing…
+          </p>
+        )
+      )}
+      <ShoppingNow shoppers={shoppers} now={now} />
       <StorePicker stores={list.stores} current={current} onPick={setStore} onAdd={onManageStores} />
       <Usuals items={usuals} onAdd={addLearned} onRecipes={() => setShowRecipes(true)} />
       <DueCard
@@ -529,12 +654,14 @@ export function ListView({
         )}
       </div>
 
-      {current && list.memberEmails.length > 1 && toldFor !== storeKey(current) && (
+      {current && online && list.memberEmails.length > 1 && toldFor !== storeKey(current) && (
         <p className="heading-out">
           <button
             className="link small"
             onClick={() => {
               setToldFor(storeKey(current))
+              toldShopping.current = Date.now()
+              void setShopping(list.id, uid, { name: userName, store: current })
               sendHeadingOut(list.id, current).then(
                 (n) =>
                   flash(
@@ -583,7 +710,7 @@ export function ListView({
               {showCart ? '▾' : '▸'} In the cart ({done.length})
               {cart.priced > 0 && ` · ${formatPrice(cart.total)}`}
             </button>
-            {canPhoto && (
+            {canPhoto && online && (
               <button className="btn small" onClick={pickReceiptPhoto} disabled={scanning} title="Scan the receipt to save prices">
                 {scanning ? 'Reading…' : '📷 Receipt'}
               </button>
@@ -679,6 +806,23 @@ export function ListView({
           learned={learnedSections}
           onSave={(order) => void setWalkOrder(list.id, current, order)}
           onUseLearned={manualOrder ? () => void clearWalkOrder(list.id, current) : undefined}
+          items={orderByPosition(
+            groupItems(visible, mode, walkOrder, learnedWalk).flatMap((g) => g.items),
+            placeOf,
+          ).map(({ item, key }) => ({
+            id: item.id,
+            name: item.name,
+            category: item.category,
+            key,
+            pinned: places.set.has(itemKey(item.name)),
+            placed: placeOf(item) !== undefined,
+          }))}
+          onSaveItems={(moved, others) => {
+            const failed = () => flash("Couldn't save that order")
+            void saveItemPlaces(list.id, current, moved, 'walkSet').catch(failed)
+            void saveItemPlaces(list.id, current, others, 'walkPos').catch(failed)
+          }}
+          onResetItems={(names) => void clearItemPlaces(list.id, current, names).catch(() => undefined)}
           onClose={() => setArranging(false)}
         />
       )}
@@ -762,7 +906,7 @@ export function ListView({
             current ? learned.find((l) => l.key === itemKey(editingItem.name))?.priceLog?.[storeKey(current)] : undefined
           }
           onScan={
-            canPhoto
+            canPhoto && online
               ? async (photo) => {
                   const started = Date.now()
                   const { data, mediaType } = await shrinkPhoto(photo)
