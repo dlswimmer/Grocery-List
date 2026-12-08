@@ -56,8 +56,8 @@ const dryRun = Boolean(opts['dry-run'])
 const src = (p) => fileURLToPath(new URL(`../src/lib/${p}`, import.meta.url))
 const bundled = await build({
   stdin: {
-    contents: `export * from ${JSON.stringify(src('ingredients.ts'))}
-export * from ${JSON.stringify(src('suggest.ts'))}
+    contents: `export * from ${JSON.stringify(src('addLines.ts'))}
+export * from ${JSON.stringify(src('ingredients.ts'))}
 export * from ${JSON.stringify(src('text.ts'))}`,
     resolveDir: process.cwd(),
     loader: 'ts',
@@ -69,18 +69,17 @@ export * from ${JSON.stringify(src('text.ts'))}`,
   logLevel: 'silent',
 })
 const lib = await import(`data:text/javascript;base64,${Buffer.from(bundled.outputFiles[0].text).toString('base64')}`)
-const { buildIndex, itemKey, matchLine, parseLine, splitPasted } = lib
+const { describePlan, itemKey, parseLine, planAdd, splitPasted } = lib
 
 let input = lines
 if (opts.stdin) {
   let text = ''
   for await (const chunk of process.stdin) text += chunk
-  input = [...input, ...lib.splitPasted(text)]
+  input = [...input, ...splitPasted(text)]
 } else if (input.length === 1) {
   input = splitPasted(input[0])
 }
-const parsed = input.map(parseLine).filter(Boolean)
-if (!parsed.length) {
+if (!input.some(parseLine)) {
   console.error('Nothing to add. Give items as arguments, e.g. npm run add-items -- milk "2 lbs chicken"')
   process.exit(1)
 }
@@ -118,38 +117,19 @@ const list = fits[0].data()
 
 const [itemSnap, catalogSnap] = await Promise.all([listRef.collection('items').get(), listRef.collection('catalog').get()])
 const items = itemSnap.docs.map((d) => ({ id: d.id, ...d.data() }))
-const index = buildIndex(catalogSnap.docs.map((d) => d.data()), '')
-
 const onlyAt = opts.store ? list.stores?.find((s) => itemKey(s) === itemKey(opts.store)) ?? opts.store : ''
 const note = typeof opts.note === 'string' ? opts.note.trim() : ''
+const plan = planAdd(input, items, catalogSnap.docs.map((d) => d.data()), { onlyAt })
 
-const result = { list: list.name, added: [], movedBack: [], alreadyOn: [] }
 const batch = db.batch()
-const seen = new Set()
-for (const p of parsed) {
-  const m = matchLine(index, p)
-  const k = itemKey(m.name)
-  if (!k || seen.has(k)) continue
-  seen.add(k)
-  const store = onlyAt || m.store || ''
-  const existing = items.find((i) => itemKey(i.name) === k)
-  if (existing && !existing.checked) {
-    result.alreadyOn.push(existing.name)
-    continue
-  }
-  if (existing) {
-    batch.update(listRef.collection('items').doc(existing.id), {
-      checked: false,
-      checkedAt: null,
-      ...(m.quantity ? { quantity: m.quantity } : {}),
-    })
-    result.movedBack.push({ name: existing.name, quantity: m.quantity || existing.quantity || '' })
-    continue
-  }
+for (const b of plan.moveBack) {
+  batch.update(listRef.collection('items').doc(b.id), { checked: false, checkedAt: null, ...(b.quantity ? { quantity: b.quantity } : {}) })
+}
+for (const m of plan.add) {
   batch.set(listRef.collection('items').doc(), {
     name: m.name,
     category: m.category,
-    store,
+    store: m.store,
     aisle: '',
     quantity: m.quantity,
     note,
@@ -162,25 +142,14 @@ for (const p of parsed) {
     checkedAt: null,
   })
   // Same as the app: remember it for autocomplete.
+  const k = itemKey(m.name)
   batch.set(
     listRef.collection('catalog').doc(k),
-    { key: k, name: m.name, category: m.category, store, useCount: FieldValue.increment(1), lastUsed: FieldValue.serverTimestamp() },
+    { key: k, name: m.name, category: m.category, store: m.store, useCount: FieldValue.increment(1), lastUsed: FieldValue.serverTimestamp() },
     { merge: true },
   )
-  result.added.push({ name: m.name, quantity: m.quantity, category: m.category, store, known: m.known })
 }
+if (!dryRun && (plan.add.length || plan.moveBack.length)) await batch.commit()
 
-if (!dryRun && (result.added.length || result.movedBack.length)) await batch.commit()
-
-if (opts.json) {
-  console.log(JSON.stringify({ ...result, dryRun }, null, 2))
-} else {
-  const verb = dryRun ? 'Would add' : 'Added'
-  console.log(`${verb} to ${list.name}:`)
-  for (const a of result.added) {
-    console.log(`  + ${a.quantity ? `${a.quantity} ` : ''}${a.name} (${a.category}${a.store ? `, ${a.store} only` : ''}${a.known ? '' : ', new item'})`)
-  }
-  for (const b of result.movedBack) console.log(`  ↩ ${b.name} (back from the cart)`)
-  if (result.alreadyOn.length) console.log(`  Already on the list: ${result.alreadyOn.join(', ')}`)
-  if (!result.added.length && !result.movedBack.length) console.log('  Nothing new.')
-}
+if (opts.json) console.log(JSON.stringify({ list: list.name, ...plan, dryRun }, null, 2))
+else console.log(describePlan(list.name, plan, !dryRun))

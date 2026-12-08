@@ -19,6 +19,7 @@ export {
   requestInvite,
 } from './admin.js'
 export { track, sendFeedback } from './metrics.js'
+export { mcp, mcpConsent } from './mcp.js'
 import { bump } from './metrics.js'
 
 initializeApp()

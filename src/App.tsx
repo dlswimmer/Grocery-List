@@ -13,6 +13,8 @@ import { Welcome } from './components/Welcome'
 import { UpdateBanner } from './components/WhatsNew'
 import { SignIn } from './components/SignIn'
 import { startMetrics } from './lib/metrics'
+import { ConnectClaude } from './components/ConnectClaude'
+import { pendingConnect } from './lib/connect'
 
 const LAST_LIST = 'lastListId'
 
@@ -26,9 +28,11 @@ function readLast() {
 
 export default function App() {
   const { user, loading } = useAuth()
+  const [connect, setConnect] = useState(pendingConnect)
   if (!firebaseConfigured) return <NotConfigured />
   if (loading) return <main className="center-screen muted">Loading…</main>
   if (!user) return <SignIn />
+  if (connect) return <ConnectClaude user={user} r={connect} onDone={() => setConnect(null)} />
   return <Lists user={user} />
 }
 

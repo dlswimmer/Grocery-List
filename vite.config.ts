@@ -38,7 +38,7 @@ export default defineConfig({
       },
       workbox: {
         // Firebase Auth's redirect handler must reach the network.
-        navigateFallbackDenylist: [/^\/__\//],
+        navigateFallbackDenylist: [/^\/__\//, /^\/(mcp|oauth|\.well-known)(\/|$)/],
       },
     }),
   ],
