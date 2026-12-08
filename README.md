@@ -226,6 +226,39 @@ It uses a Google Cloud service account with read-only access:
 npm run read-lists -- --list groceries
 ```
 
+## Claude connector (anyone in the app)
+
+Anyone who's in the app can connect their own Claude to their lists and ask it
+to, say, put a recipe's ingredients on the list. It's a remote MCP server
+(`functions/src/mcp.ts`, function `mcp`) served through Hosting at
+`https://groceries.dlswimmer.com/mcp`.
+
+To add it in Claude (claude.ai, desktop or mobile app):
+
+1. **Settings → Connectors → Add custom connector**.
+2. Name: `Grocery List`. URL: `https://groceries.dlswimmer.com/mcp`. Leave the
+   advanced settings empty. Click **Add**.
+3. Click **Connect**. The app opens: sign in as usual and tap **Allow**.
+4. In a chat, make sure the connector is on (the tools menu), then ask:
+   "add the ingredients for this to my grocery list".
+
+In Claude Code: `claude mcp add --transport http grocery-list https://groceries.dlswimmer.com/mcp`,
+then `/mcp` to sign in.
+
+Tools: `list_lists`, `read_list`, `add_items` (recipe-style lines, same parsing
+and dedupe as the paste sheet; items show "from <name> via Claude"),
+`remove_items`. It only sees lists the person is a member of, and stops
+working if they're removed from the app.
+
+How sign-in works: OAuth 2.1 with dynamic client registration (only Claude's
+callback and loopback addresses are accepted) and PKCE. `/oauth/authorize`
+sends the person to `/connect` in the app, which calls `mcpConsent` after they
+tap Allow. Codes and tokens are random strings stored hashed in Firestore
+(`mcpAuth`, `mcpClients`, `mcpTokens`; no client access in the rules). Access
+tokens last an hour; refresh tokens 180 days and rotate. Optional: add a
+Firestore TTL policy on `expiresAt` for `mcpTokens` and `mcpAuth` to clean up
+old ones.
+
 ## Letting Claude add items
 
 [`scripts/add-items.mjs`](scripts/add-items.mjs) adds items the same way the

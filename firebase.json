@@ -14,6 +14,34 @@
       ],
       "rewrites": [
         {
+          "source": "/mcp",
+          "function": {
+            "functionId": "mcp",
+            "region": "us-central1"
+          }
+        },
+        {
+          "source": "/oauth/**",
+          "function": {
+            "functionId": "mcp",
+            "region": "us-central1"
+          }
+        },
+        {
+          "source": "/.well-known/oauth-*",
+          "function": {
+            "functionId": "mcp",
+            "region": "us-central1"
+          }
+        },
+        {
+          "source": "/.well-known/oauth-*/**",
+          "function": {
+            "functionId": "mcp",
+            "region": "us-central1"
+          }
+        },
+        {
           "source": "**",
           "destination": "/index.html"
         }
@@ -39,6 +67,34 @@
         "**/node_modules/**"
       ],
       "rewrites": [
+        {
+          "source": "/mcp",
+          "function": {
+            "functionId": "mcp",
+            "region": "us-central1"
+          }
+        },
+        {
+          "source": "/oauth/**",
+          "function": {
+            "functionId": "mcp",
+            "region": "us-central1"
+          }
+        },
+        {
+          "source": "/.well-known/oauth-*",
+          "function": {
+            "functionId": "mcp",
+            "region": "us-central1"
+          }
+        },
+        {
+          "source": "/.well-known/oauth-*/**",
+          "function": {
+            "functionId": "mcp",
+            "region": "us-central1"
+          }
+        },
         {
           "source": "**",
           "destination": "/index.html"

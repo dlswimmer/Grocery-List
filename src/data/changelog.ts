@@ -14,6 +14,13 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: '1.13',
+    date: '2026-12-08',
+    notes: [
+      'Use Claude? Add the Grocery List connector in Claude (Settings → Connectors → Add custom connector, URL groceries.dlswimmer.com/mcp), sign in here, and ask it to add things to your list.',
+    ],
+  },
+  {
     version: '1.12',
     date: '2026-12-08',
     notes: [

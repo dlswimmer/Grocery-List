@@ -189,3 +189,12 @@ export interface RecipeResult {
 /** A recipe's name and ingredients, read from a link to its page. */
 export const readRecipe = async (url: string) =>
   (await call<{ url: string }, { result: RecipeResult }>('readRecipe', { url })).result
+
+export interface ConsentInfo {
+  clientName: string
+  redirectHost: string
+}
+/** The /connect page: who's asking to connect, and the answer. */
+export const connectInfo = (r: string) => call<{ r: string; action: 'info' }, ConsentInfo>('mcpConsent', { r, action: 'info' })
+export const connectAnswer = (r: string, allow: boolean) =>
+  call<{ r: string; action: 'allow' | 'deny' }, { redirect: string }>('mcpConsent', { r, action: allow ? 'allow' : 'deny' })
