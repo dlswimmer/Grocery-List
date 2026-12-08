@@ -14,6 +14,13 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: '1.12',
+    date: '2026-12-08',
+    notes: [
+      'Ask Claude to put a recipe on the list and the items show up here, marked "from Claude", with their sections filled in.',
+    ],
+  },
+  {
     version: '1.11',
     date: '2026-12-06',
     notes: [

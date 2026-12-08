@@ -226,6 +226,29 @@ It uses a Google Cloud service account with read-only access:
 npm run read-lists -- --list groceries
 ```
 
+## Letting Claude add items
+
+[`scripts/add-items.mjs`](scripts/add-items.mjs) adds items the same way the
+app's paste/recipe sheet does: each line is read like a recipe line ("2 cups
+chopped onions" → 2 cups Onions), matched to what the list already knows, and
+skipped if it's already on the list (moved back if it's in the cart). Items
+show in the app as "from Claude". It only writes to lists whose owner is an
+app admin.
+
+```sh
+npm run add-items -- "2 cups chopped onions" "1 lb ground beef" cilantro
+npm run add-items -- --dry-run milk eggs        # show what would happen
+echo "eggs, butter" | npm run add-items -- --stdin
+```
+
+Options: `--list <name or id>` (only needed if more than one list fits),
+`--store <name>` (mark items "only at"), `--note <text>`, `--json`.
+
+It needs write access. Either give the `claude-reader` account from the
+section above the extra role **Cloud Datastore User** (IAM → edit the account →
+Add another role), or create a separate account with that role and provide its
+key as `FIREBASE_WRITER_SERVICE_ACCOUNT`.
+
 ## Try the UI without Firebase
 
 ```sh
