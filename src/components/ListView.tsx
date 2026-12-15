@@ -58,6 +58,8 @@ import { EditItemSheet } from './EditItemSheet'
 import { ItemRow } from './ItemRow'
 import { StorePicker } from './StorePicker'
 import { Usuals } from './Usuals'
+import { UsualsSheet } from './UsualsSheet'
+import { usualRows } from '../lib/usuals'
 import { PantrySheet } from './PantrySheet'
 import { UseSoon } from './UseSoon'
 import { daysLeft, expiryText, stockedKeys, toUseSoon } from '../lib/pantry'
@@ -117,6 +119,7 @@ export function ListView({
   const recipes = useRecipes(list.id)
   const pantry = usePantry(list.id)
   const [showPantry, setShowPantry] = useState(false)
+  const [showUsuals, setShowUsuals] = useState(false)
   // Just-bought things you chose not to put away, per phone: item key → when.
   const [pantrySkipped, setPantrySkipped] = useState<Record<string, number>>(() => {
     try {
@@ -373,6 +376,12 @@ export function ListView({
       .sort((a, b) => Number(b.due) - Number(a.due) || (b.useCount ?? 0) - (a.useCount ?? 0))
       .slice(0, 12)
   }, [learned, skipKeys, current, due])
+
+  // Everything for the Usuals sheet, including what's already on the list (marked).
+  const allUsuals = useMemo(
+    () => (showUsuals ? usualRows(learned, { store: current, onList: onListKeys, atHome: stocked }) : []),
+    [showUsuals, learned, current, onListKeys, stocked],
+  )
 
   const addLearned = (u: (typeof learned)[number], how: 'usual' | 'due' = 'usual') =>
     onAdd({
@@ -658,6 +667,7 @@ export function ListView({
         onAdd={addLearned}
         onRecipes={() => setShowRecipes(true)}
         onPantry={() => setShowPantry(true)}
+        onAll={() => setShowUsuals(true)}
         soon={soon.length}
       />
       <UseSoon items={soon} onOpen={() => setShowPantry(true)} />
@@ -915,6 +925,15 @@ export function ListView({
             }, 'pantry')
           }}
           onClose={() => setShowPantry(false)}
+        />
+      )}
+
+      {showUsuals && (
+        <UsualsSheet
+          rows={allUsuals}
+          store={current}
+          onAdd={(r) => addLearned(r.item)}
+          onClose={() => setShowUsuals(false)}
         />
       )}
 

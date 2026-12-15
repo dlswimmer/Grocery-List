@@ -14,6 +14,14 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: '1.16',
+    date: '2026-12-15',
+    notes: [
+      'New ⭐ Usuals button (next to Recipes): see everything you usually buy, how often, when you last got it, and the aisle, and add things in one tap.',
+      'The quick-add usuals now get their own row, with "See all" at the end.',
+    ],
+  },
+  {
     version: '1.15',
     date: '2026-12-15',
     notes: [
