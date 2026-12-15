@@ -35,6 +35,7 @@ import { count } from '../lib/metrics'
 import { noteFor, photoName } from '../lib/photoMatch'
 import { itemKey, storeKey, usableAisle } from '../lib/text'
 import { recentlyMissed, rememberMiss } from '../lib/krogerMisses'
+import { sameSection, sectionNumbers } from '../lib/departments'
 import { DEFAULT_CATEGORY } from '../data/categories'
 import type { GroceryList, Item, Recipe } from '../types'
 import { AddItemBar, type NewItem } from './AddItemBar'
@@ -160,8 +161,13 @@ export function ListView({
   const atStore = useMemo(() => {
     const m = new Map<string, { aisle?: string; price?: number }>()
     if (!current) return m
+    const numbers = sectionNumbers(learned, current)
     for (const l of learned) {
-      m.set(itemKey(l.name), { aisle: l.aisles?.[storeKey(current)], price: l.prices?.[storeKey(current)] })
+      const aisle = l.aisles?.[storeKey(current)]
+      m.set(itemKey(l.name), {
+        aisle: aisle && l.category ? sameSection(aisle, l.category, numbers) : aisle,
+        price: l.prices?.[storeKey(current)],
+      })
     }
     return m
   }, [learned, current])
