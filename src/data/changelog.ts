@@ -14,6 +14,14 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: '1.15',
+    date: '2026-12-15',
+    notes: [
+      'King Soopers produce shows as one aisle (105) instead of some items saying "Produce".',
+      'King Soopers lookups pick the plain item: Potatoes no longer come back as Sweet Potato.',
+    ],
+  },
+  {
     version: '1.14',
     date: '2026-12-15',
     notes: [

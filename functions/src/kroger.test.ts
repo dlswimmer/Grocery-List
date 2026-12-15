@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { appCategory, formatAisle, krogerProductIds, pickAisle, type RawProduct } from './kroger.js'
+import { appCategory, closest, formatAisle, krogerProductIds, pickAisle, type RawProduct } from './kroger.js'
 
 describe('appCategory', () => {
   it('maps Kroger categories onto the app', () => {
@@ -12,6 +12,19 @@ describe('appCategory', () => {
   it('comes back with the aisle', () => {
     expect(pickAisle([{ description: 'Doritos', categories: ['Snacks'], aisleLocations: [{ number: '25' }] }]))
       .toMatchObject({ aisle: '25', category: 'Snacks' })
+  })
+})
+
+describe('closest product', () => {
+  const produce = (description: string) => ({ description, aisleLocations: [{ number: '105' }] })
+  it("doesn't call potatoes sweet potatoes", () => {
+    const r = pickAisle([produce('Sweet Potato'), produce('Russet Potatoes 5 lb Bag')], 'Produce', 'Potatoes')
+    expect(r?.product).toBe('Russet Potatoes 5 lb Bag')
+  })
+  it('keeps the variety when it was asked for', () => {
+    const r = pickAisle([produce('Russet Potatoes'), produce('Sweet Potato')], 'Produce', 'Sweet potatoes')
+    expect(r?.product).toBe('Sweet Potato')
+    expect(closest([produce('Milk Chocolate Bar')], 'Bread').description).toBe('Milk Chocolate Bar') // nothing closer
   })
 })
 
