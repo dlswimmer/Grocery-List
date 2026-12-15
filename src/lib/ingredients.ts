@@ -19,7 +19,7 @@ const UNITS = [
   'pieces?', 'dozen', 'x',
 ]
 const QTY = '(?:\\d+\\s+\\d+/\\d+|\\d+/\\d+|\\d+(?:\\.\\d+)?)(?:\\s*(?:-|to)\\s*\\d+(?:\\.\\d+)?)?'
-const LEAD = new RegExp(`^(${QTY})?\\s*(?:(${UNITS.join('|')})\\b\\.?)?\\s*(?:of\\s+)?(.*)$`, 'i')
+const LEAD = new RegExp(`^(${QTY}(?![\\d.%]))?\\s*(?:(${UNITS.join('|')})\\b\\.?)?\\s*(?:of\\s+)?(.*)$`, 'i')
 
 /** Cooking words that describe preparation, not what to buy. */
 const PREP = new Set([
@@ -45,6 +45,26 @@ export function splitPasted(text: string): string[] {
 }
 
 /** "2 cups finely chopped onions, divided" → { quantity: "2 cups", name: "Onions" }. */
+/**
+ * A shopping line, as Claude or a person would write it: only the quantity
+ * and unit come off, so brands and qualifiers stay
+ * ("Cento crushed San Marzano tomatoes", "1 lb 99% lean ground beef" → 1 lb + "99% lean ground beef").
+ */
+export function parseShoppingLine(line: string): ParsedLine | null {
+  const text = line
+    .replace(/^\s*(?:[-*•·▢☐□]|\[\s?\]|\d+[.)])\s+/, '')
+    .replace(/[½⅓⅔¼¾⅛]/g, (f) => ` ${FRACTIONS[f]}`)
+    .replace(/\s+/g, ' ')
+    .trim()
+  const m = text.match(LEAD)
+  if (!m) return null
+  const amount = (m[1] ?? '').trim()
+  const unit = m[2] && m[2].toLowerCase() !== 'x' ? m[2] : ''
+  const name = (m[3] ?? '').trim()
+  if (!name || SKIP.has(name.toLowerCase())) return null
+  return { original: line.trim(), quantity: [amount, unit].filter(Boolean).join(' '), name: capitalize(name) }
+}
+
 export function parseLine(line: string): ParsedLine | null {
   let text = line
     .replace(/^\s*(?:[-*•·▢☐□]|\[\s?\]|\d+[.)])\s+/, '') // bullets, checkboxes, numbering

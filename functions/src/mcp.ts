@@ -309,7 +309,7 @@ export const TOOLS = [
     name: 'add_items',
     title: 'Add to the grocery list',
     description:
-      'Add items to a grocery list. Each entry is one item, written like a recipe or shopping line ("2 cups chopped onions", "1 lb ground beef", "milk"); the quantity is kept and the section is filled in. Items already on the list are skipped, and ones in the cart are put back. Only add what the person asked for; skip pantry basics like water unless they want them.',
+      'Add items to a grocery list. Each entry is one item as you\'d buy it, with an optional quantity first ("2 cans no-salt-added black beans", "1 lb 99% lean ground beef", "Cento crushed San Marzano tomatoes", "milk"). Only the quantity and unit are taken off; brand and qualifiers stay in the name, and the section is filled in. Items already on the list are skipped, and ones in the cart are put back. Write shopping names, not recipe prep ("onions", not "finely chopped onions"). Only add what the person asked for.',
     inputSchema: {
       type: 'object',
       properties: {
