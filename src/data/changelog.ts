@@ -14,6 +14,14 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: '1.17',
+    date: '2026-12-15',
+    notes: [
+      'A cleaner main screen: Usuals, Pantry, Recipes, Purchase history, Spending and List settings now live in the ☰ menu at the top right.',
+      'A red number on ☰ means something in the pantry should be used soon.',
+    ],
+  },
+  {
     version: '1.16',
     date: '2026-12-15',
     notes: [

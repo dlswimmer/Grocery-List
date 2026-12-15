@@ -61,7 +61,7 @@ import { Usuals } from './Usuals'
 import { UsualsSheet } from './UsualsSheet'
 import { usualRows } from '../lib/usuals'
 import { PantrySheet } from './PantrySheet'
-import { UseSoon } from './UseSoon'
+import { MoreMenu } from './MoreMenu'
 import { daysLeft, expiryText, stockedKeys, toUseSoon } from '../lib/pantry'
 
 function read(key: string): string | null {
@@ -84,11 +84,22 @@ export function ListView({
   uid,
   userName,
   onManageStores,
+  menuOpen,
+  onCloseMenu,
+  onOpenLists,
+  onSoonCount,
 }: {
   list: GroceryList
   uid: string
   userName: string
   onManageStores: () => void
+  /** The ☰ menu in the top bar is open. */
+  menuOpen: boolean
+  onCloseMenu: () => void
+  /** Open "Your lists" (switch list, invite, what's new…). */
+  onOpenLists: () => void
+  /** How many pantry things to use soon, for the badge on the ☰ button. */
+  onSoonCount: (n: number) => void
 }) {
   const items = useItems(list.id)
   const { learned, loaded: learnedLoaded } = useLearned(list.id)
@@ -359,6 +370,7 @@ export function ListView({
   // Things at home and still good: suggestions leave these out.
   const stocked = useMemo(() => stockedKeys(pantry), [pantry])
   const soon = useMemo(() => toUseSoon(pantry), [pantry])
+  useEffect(() => onSoonCount(soon.length), [soon.length, onSoonCount])
   const skipKeys = useMemo(() => new Set([...onListKeys, ...stocked]), [onListKeys, stocked])
   // Due again by purchase history, at the store being shopped (suggested, never added on its own).
   const due = useMemo(() => {
@@ -662,15 +674,7 @@ export function ListView({
       )}
       <ShoppingNow shoppers={shoppers} now={now} />
       <StorePicker stores={list.stores} current={current} onPick={setStore} onAdd={onManageStores} />
-      <Usuals
-        items={usuals}
-        onAdd={addLearned}
-        onRecipes={() => setShowRecipes(true)}
-        onPantry={() => setShowPantry(true)}
-        onAll={() => setShowUsuals(true)}
-        soon={soon.length}
-      />
-      <UseSoon items={soon} onOpen={() => setShowPantry(true)} />
+      <Usuals items={usuals} onAdd={addLearned} onAll={() => setShowUsuals(true)} />
       <DueCard
         items={due}
         onAdd={(d) => {
@@ -796,15 +800,34 @@ export function ListView({
         </section>
       )}
 
-      <p className="history-link">
-        <button className="link" onClick={() => setShowHistory(true)}>
-          Purchase history
-        </button>
-        {' · '}
-        <button className="link" onClick={() => setShowSpending(true)}>
-          Spending
-        </button>
-      </p>
+      {menuOpen && (
+        <MoreMenu
+          onClose={onCloseMenu}
+          entries={[
+            { icon: '⭐', label: 'Usuals', hint: 'Everything you usually buy', run: () => setShowUsuals(true) },
+            {
+              icon: '🏠',
+              label: 'Pantry',
+              hint: soon.length ? `${soon.length} to use soon: ${soon.slice(0, 3).map((p) => p.name).join(', ')}` : "What's at home and when it goes bad",
+              badge: soon.length,
+              run: () => setShowPantry(true),
+            },
+            { icon: '🍳', label: 'Recipes', hint: 'Add a recipe\'s ingredients', run: () => setShowRecipes(true) },
+            { icon: '🧾', label: 'Purchase history', run: () => setShowHistory(true) },
+            { icon: '💲', label: 'Spending', run: () => setShowSpending(true) },
+            ...(current
+              ? [{ icon: '⇅', label: `Arrange sections at ${current}`, run: () => setArranging(true) }]
+              : []),
+            {
+              icon: list.memberEmails.length > 1 ? '👥' : '⚙︎',
+              label: 'List settings',
+              hint: 'Stores, sharing, notifications',
+              run: onManageStores,
+            },
+            { icon: '📋', label: 'Your lists', hint: 'Switch lists, what\'s new, feedback', run: onOpenLists },
+          ]}
+        />
+      )}
 
       <input
         ref={receiptRef}
