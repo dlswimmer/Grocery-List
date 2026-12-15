@@ -1,39 +1,19 @@
 import type { LearnedItem } from '../types'
 
-/** Usuals, Recipes and Pantry buttons, then one-tap chips for things this household buys often that aren't on the list. */
+/** One-tap chips for things this household buys often that aren't on the list, then "See all". */
 export function Usuals({
   items,
   onAdd,
-  onRecipes,
-  onPantry,
   onAll,
-  soon = 0,
 }: {
   items: (LearnedItem & { due?: boolean })[]
   onAdd: (item: LearnedItem) => void
-  /** Open saved recipes. */
-  onRecipes: () => void
-  /** Open the pantry. */
-  onPantry: () => void
   /** Open the full Usuals sheet. */
   onAll: () => void
-  /** How many pantry things to use soon. */
-  soon?: number
 }) {
+  if (!items.length) return null
   return (
     <div className="usuals">
-      <div className="usuals-buttons">
-        <button className="chip add" onClick={onAll}>
-          ⭐ Usuals
-        </button>
-        <button className="chip add" onClick={onRecipes}>
-          🍳 Recipes
-        </button>
-        <button className="chip add" onClick={onPantry} aria-label={soon ? `Pantry, ${soon} to use soon` : 'Pantry'}>
-          🏠 Pantry{soon > 0 && <span className="soon-count">{soon}</span>}
-        </button>
-      </div>
-      {items.length > 0 && (
         <div className="usuals-row" aria-label="Quick add usuals">
           {items.map((u) => (
             <button
@@ -51,7 +31,6 @@ export function Usuals({
             See all ›
           </button>
         </div>
-      )}
     </div>
   )
 }

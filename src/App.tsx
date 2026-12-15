@@ -41,6 +41,8 @@ function Lists({ user }: { user: User }) {
   const [currentId, setCurrentId] = useState<string | null>(readLast)
   const [menuOpen, setMenuOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const [moreOpen, setMoreOpen] = useState(false)
+  const [soonCount, setSoonCount] = useState(0)
   useEffect(startMetrics, [])
 
   const current = lists?.find((l) => l.id === currentId) ?? lists?.[0] ?? null
@@ -70,8 +72,12 @@ function Lists({ user }: { user: User }) {
           <span>{current.name}</span>
           <span aria-hidden>▾</span>
         </button>
-        <button className="icon-btn" onClick={() => setSettingsOpen(true)} aria-label="List settings and sharing">
-          {current.memberEmails.length > 1 ? '👥' : '⚙︎'}
+        <button
+          className="icon-btn menu-btn"
+          onClick={() => setMoreOpen(true)}
+          aria-label={soonCount ? `Menu, ${soonCount} pantry things to use soon` : 'Menu'}
+        >
+          ☰{soonCount > 0 && <span className="soon-count">{soonCount}</span>}
         </button>
       </header>
       {isDemo ? <DemoWelcome /> : <InstallTip />}
@@ -84,6 +90,10 @@ function Lists({ user }: { user: User }) {
           uid={user.uid}
           userName={(user.displayName ?? user.email ?? '').split(/[\s@]/)[0]}
           onManageStores={() => setSettingsOpen(true)}
+          menuOpen={moreOpen}
+          onCloseMenu={() => setMoreOpen(false)}
+          onOpenLists={() => setMenuOpen(true)}
+          onSoonCount={setSoonCount}
         />
       </main>
       {menuOpen && (
