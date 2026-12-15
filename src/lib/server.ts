@@ -17,6 +17,8 @@ export interface AisleResult {
   aisle: string
   product: string
   price: number | null
+  /** The app's category for the product found ('' or missing if unknown). */
+  category?: string
 }
 
 export async function findKrogerStores(zip: string): Promise<KrogerStore[]> {

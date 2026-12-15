@@ -14,6 +14,15 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: '1.14',
+    date: '2026-12-15',
+    notes: [
+      'Things like Hershey kisses or Doritos that landed in "Other" now move to the right section once King Soopers finds them.',
+      'Recipes keep "diced tomatoes" and other canned goods in Canned & Jarred instead of Produce.',
+      'Opening the list at King Soopers no longer re-checks aisles it already knows.',
+    ],
+  },
+  {
     version: '1.13',
     date: '2026-12-08',
     notes: [

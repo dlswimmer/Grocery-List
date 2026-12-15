@@ -20,6 +20,8 @@ export interface AisleResult {
   aisle: string
   product: string
   price: number | null
+  /** The app's category for the product Kroger found, when its categories say ('' if not). */
+  category?: string
 }
 
 /** A refused Kroger request, with its HTTP status. */
@@ -126,7 +128,46 @@ export function pickAisle(all: RawProduct[], category = ''): AisleResult | null 
   if (!best) return null
   const item = best[1].first.items?.[0]
   const price = item?.price?.promo || item?.price?.regular || null
-  return { aisle: best[0], product: best[1].first.description ?? '', price: price || null }
+  const found = appCategory(best[1].first.categories)
+  return { aisle: best[0], product: best[1].first.description ?? '', price: price || null, ...(found ? { category: found } : {}) }
+}
+
+/**
+ * Kroger's product categories ("Candy", "Cleaning Products", …) → the app's
+ * own (src/data/categories.ts). Used to fix items typed with a name the app
+ * didn't know ("Hershey kisses", "Doritos"), which land in Other. First match
+ * wins, so the more specific words come first.
+ */
+const KROGER_CATEGORIES: [RegExp, string][] = [
+  [/frozen/, 'Frozen'],
+  [/produce/, 'Produce'],
+  [/bakery|bread/, 'Bakery'],
+  [/deli/, 'Deli'],
+  [/meat|seafood/, 'Meat & Seafood'],
+  [/dairy|eggs/, 'Dairy & Eggs'],
+  [/breakfast|cereal/, 'Breakfast & Cereal'],
+  [/pasta|rice|grain/, 'Pasta, Rice & Grains'],
+  [/canned|soup/, 'Canned & Jarred'],
+  [/condiment|sauce|dressing|spread/, 'Condiments & Sauces'],
+  [/baking|spice/, 'Baking & Spices'],
+  [/international/, 'International'],
+  [/candy|snack|chips|cookie|cracker/, 'Snacks'],
+  [/beverage|drink|juice|coffee|tea|water|beer|wine|spirit/, 'Beverages'],
+  [/cleaning|laundry|household|batter|kitchen|home|garden|patio|party|hardware|electronic|seasonal/, 'Household & Cleaning'],
+  [/paper|plastic|wrap/, 'Paper & Plastic'],
+  [/baby/, 'Baby'],
+  [/pet/, 'Pet'],
+  [/health|pharmacy|medicine|vitamin/, 'Health & Pharmacy'],
+  [/personal|beauty|hair|skin|oral/, 'Personal Care'],
+]
+
+export function appCategory(categories: string[] | undefined): string {
+  for (const c of categories ?? []) {
+    const name = c.toLowerCase()
+    if (name.includes('natural') && name.includes('organic')) continue // says nothing about where it sits
+    for (const [re, cat] of KROGER_CATEGORIES) if (re.test(name)) return cat
+  }
+  return ''
 }
 
 /**

@@ -91,17 +91,22 @@ export function usePendingWrites(listId: string | null) {
   return pending
 }
 
+/**
+ * The list's catalog of learned items, and whether it has loaded yet (the
+ * items usually arrive first, so their aisles look unknown until it does).
+ */
 export function useLearned(listId: string | null) {
-  const [learned, setLearned] = useState<LearnedItem[]>([])
+  const [state, setState] = useState<{ listId: string | null; learned: LearnedItem[] }>({ listId: null, learned: [] })
   useEffect(() => {
-    setLearned([])
     if (!listId) return
     return listen(catalogCol(listId), (snap) =>
-      setLearned(snap.docs.map((d) => ({ aisles: {}, useCount: 0, ...d.data(), key: d.id }) as LearnedItem)),
+      setState({ listId, learned: snap.docs.map((d) => ({ aisles: {}, useCount: 0, ...d.data(), key: d.id }) as LearnedItem) }),
     )
   }, [listId])
-  return learned
+  const loaded = listId != null && state.listId === listId
+  return { learned: loaded ? state.learned : NO_LEARNED, loaded }
 }
+const NO_LEARNED: LearnedItem[] = []
 
 /** Scanned receipts, newest first. Only listened to while shown. */
 export function useReceipts(listId: string | null) {

@@ -31,6 +31,8 @@ import { parseSpoken } from '../lib/voice'
 import { count } from '../lib/metrics'
 import { noteFor, photoName } from '../lib/photoMatch'
 import { itemKey, storeKey, usableAisle } from '../lib/text'
+import { recentlyMissed, rememberMiss } from '../lib/krogerMisses'
+import { DEFAULT_CATEGORY } from '../data/categories'
 import type { GroceryList, Item, Recipe } from '../types'
 import { AddItemBar, type NewItem } from './AddItemBar'
 import { AislePrompt } from './AislePrompt'
@@ -80,7 +82,7 @@ export function ListView({
   onManageStores: () => void
 }) {
   const items = useItems(list.id)
-  const learned = useLearned(list.id)
+  const { learned, loaded: learnedLoaded } = useLearned(list.id)
   const online = useOnline()
   const unsynced = usePendingWrites(list.id)
   // Ticks each minute so "shopping now" banners go away on their own.
@@ -239,15 +241,18 @@ export function ListView({
   // At a store linked to King Soopers, look up aisles we don't know yet, a few at a time.
   const kroger = current ? list.kroger?.[storeKey(current)] : undefined
   const tried = useRef(new Set<string>())
+  const itemsRef = useRef(items)
+  itemsRef.current = items
   const missing = visible.filter((i) => !i.aisle).map((i) => `${i.name}\t${i.category}\t${i.barcode ?? ''}`)
   const missingKey = missing.join('|')
   useEffect(() => {
-    if (!kroger || !current) return
+    // Wait for the learned aisles, or every item looks unknown for a moment.
+    if (!kroger || !current || !learnedLoaded) return
     const todo = missingKey
       .split('|')
       .filter(Boolean)
       .map((entry) => entry.split('\t') as [string, string, string])
-      .filter(([n]) => !tried.current.has(`${kroger.locationId}:${itemKey(n)}`))
+      .filter(([n]) => !tried.current.has(`${kroger.locationId}:${itemKey(n)}`) && !recentlyMissed(kroger.locationId, n))
       .slice(0, 8)
     if (!todo.length) return
     let cancelled = false
@@ -263,6 +268,11 @@ export function ListView({
             const knownPrice = atStore.get(itemKey(name))?.price
             learnAisle(list.id, current, name, r.aisle, knownPrice == null ? r.price : null)
             found++
+          } else rememberMiss(kroger.locationId, name)
+          // A name the app didn't know lands in Other; Kroger's product says where it really goes.
+          const item = itemsRef.current.find((i) => itemKey(i.name) === itemKey(name))
+          if (r?.category && item && category === DEFAULT_CATEGORY && item.category === DEFAULT_CATEGORY) {
+            updateItem(list, current, item, { category: r.category })
           }
         } catch {
           return // offline or Kroger unavailable: try again next time the list opens
@@ -273,7 +283,9 @@ export function ListView({
     return () => {
       cancelled = true
     }
-  }, [kroger, current, missingKey, list.id, atStore, uid])
+    // list and itemsRef are only read when a result comes back.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [kroger, current, missingKey, list.id, atStore, uid, learnedLoaded])
   // Each item's own spot at this store: put there by hand, else learned from trips.
   const places = useMemo(() => {
     const learnedAt = new Map<string, number>()
