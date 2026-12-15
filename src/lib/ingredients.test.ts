@@ -33,6 +33,19 @@ describe('matchLine', () => {
   it('matches singular to the catalog plural', () => {
     expect(matchLine(index, parseLine('1 avocado')!)).toMatchObject({ name: 'Avocados', known: true })
   })
+  it('keeps a cooking word when it names what to buy', () => {
+    const m = matchLine(index, parseLine('1 (14 oz) can diced tomatoes')!)
+    expect(m).toMatchObject({ name: 'Diced tomatoes', category: 'Canned & Jarred', known: true })
+  })
+  it('still drops it when the longer name is unknown', () => {
+    expect(matchLine(index, parseLine('2 cups chopped onions')!)).toMatchObject({ name: 'Onions', category: 'Produce' })
+  })
+  it('files a can of a produce item as canned', () => {
+    expect(matchLine(index, parseLine('1 can tomatoes')!)).toMatchObject({ category: 'Canned & Jarred' })
+  })
+  it('knows snack brands', () => {
+    expect(matchLine(index, parseLine('Doritos')!)).toMatchObject({ category: 'Snacks' })
+  })
   it('keeps unknown names with a guessed category', () => {
     expect(matchLine(index, parseLine('2 tbsp berbere')!)).toMatchObject({ name: 'Berbere', known: false })
   })

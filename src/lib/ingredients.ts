@@ -6,6 +6,12 @@ export interface ParsedLine {
   original: string
   quantity: string
   name: string
+  /**
+   * The name before cooking words were dropped ("Diced tomatoes"), when that
+   * differs: some of those words name what to buy, so a known item by this
+   * name wins over `name` ("Tomatoes", fresh, in Produce).
+   */
+  full?: string
 }
 
 const FRACTIONS: Record<string, string> = { '½': '1/2', '⅓': '1/3', '⅔': '2/3', '¼': '1/4', '¾': '3/4', '⅛': '1/8' }
@@ -57,10 +63,18 @@ export function parseLine(line: string): ParsedLine | null {
   if (!m) return null
   const amount = (m[1] ?? '').trim()
   const unit = m[2] && m[2].toLowerCase() !== 'x' ? m[2] : ''
-  const words = (m[3] ?? '').split(' ').filter((w) => !PREP.has(w.toLowerCase().replace(/[^a-z-]/g, '')))
-  const name = words.join(' ').replace(/^(?:and|or)\s+/i, '').trim()
+  const all = (m[3] ?? '').split(' ').filter(Boolean)
+  const words = all.filter((w) => !PREP.has(w.toLowerCase().replace(/[^a-z-]/g, '')))
+  const tidy = (ws: string[]) => ws.join(' ').replace(/^(?:and|or)\s+/i, '').trim()
+  const name = tidy(words)
   if (!name || SKIP.has(name.toLowerCase())) return null
-  return { original: line.trim(), quantity: [amount, unit].filter(Boolean).join(' '), name: capitalize(name) }
+  const full = tidy(all)
+  return {
+    original: line.trim(),
+    quantity: [amount, unit].filter(Boolean).join(' '),
+    name: capitalize(name),
+    ...(full !== name ? { full: capitalize(full) } : {}),
+  }
 }
 
 export interface Matched {
@@ -82,16 +96,21 @@ export interface Matched {
 export function matchLine(index: Suggestion[], line: ParsedLine): Matched {
   const key = itemKey(line.name)
   const byKey = new Map(index.map((s) => [itemKey(s.name), s]))
-  let hit = byKey.get(key)
+  let hit = (line.full ? byKey.get(itemKey(line.full)) : undefined) ?? byKey.get(key)
   if (!hit) {
     // Longest known name the line ends with ("…chicken breast" → "chicken breast").
     const words = key.split(' ')
     for (let i = 1; i < words.length && !hit; i++) hit = byKey.get(words.slice(i).join(' '))
   }
   if (hit) {
-    return { original: line.original, quantity: line.quantity, name: hit.name, category: hit.category,
+    return { original: line.original, quantity: line.quantity, name: hit.name, category: inACan(line.quantity, hit.category),
       aisle: hit.aisle, store: hit.store, price: hit.price, known: true }
   }
   return { original: line.original, quantity: line.quantity, name: line.name,
-    category: guessCategory(index, line.name), aisle: '', store: '', price: null, known: false }
+    category: inACan(line.quantity, guessCategory(index, line.full ?? line.name)), aisle: '', store: '', price: null, known: false }
+}
+
+/** "1 can tomatoes" is canned, whatever fresh tomatoes are filed under. */
+function inACan(quantity: string, category: string): string {
+  return category === 'Produce' && /\b(?:cans?|jars?)\b/i.test(quantity) ? 'Canned & Jarred' : category
 }

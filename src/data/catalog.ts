@@ -51,7 +51,7 @@ const COMMON: Record<Category, string> = {
     Coconut cream, Wonton wrappers, Salsa verde`,
   Snacks: `Chips, Crackers, Goldfish, Granola bars, Popcorn, Pretzels, Trail mix, Nuts, Peanuts,
     Fruit snacks, Rice cakes, Beef jerky, Candy, Chocolate, Gum, Cheese crackers, Pita chips,
-    Tortilla chips`,
+    Tortilla chips, Doritos, Cheetos, Pringles, Reese's, Hershey's kisses, M&M's, Snickers, Kit Kat`,
   Beverages: `Apple juice, Beer, Coffee, Ground coffee, Coffee pods, Juice, Lemonade, Soda, Sparkling water,
     Sports drinks, Tea, Water, Bottled water, Wine, Kombucha, Hot chocolate, Energy drinks`,
   Frozen: `Frozen pizza, Frozen vegetables, Frozen fruit, Frozen berries, Ice cream, Frozen waffles,

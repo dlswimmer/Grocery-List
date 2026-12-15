@@ -1,5 +1,19 @@
 import { describe, expect, it } from 'vitest'
-import { formatAisle, krogerProductIds, pickAisle, type RawProduct } from './kroger.js'
+import { appCategory, formatAisle, krogerProductIds, pickAisle, type RawProduct } from './kroger.js'
+
+describe('appCategory', () => {
+  it('maps Kroger categories onto the app', () => {
+    expect(appCategory(['Candy'])).toBe('Snacks')
+    expect(appCategory(['Natural & Organic', 'Frozen'])).toBe('Frozen')
+    expect(appCategory(['Cleaning Products'])).toBe('Household & Cleaning')
+    expect(appCategory(['Something Else'])).toBe('')
+    expect(appCategory(undefined)).toBe('')
+  })
+  it('comes back with the aisle', () => {
+    expect(pickAisle([{ description: 'Doritos', categories: ['Snacks'], aisleLocations: [{ number: '25' }] }]))
+      .toMatchObject({ aisle: '25', category: 'Snacks' })
+  })
+})
 
 describe('formatAisle', () => {
   it('uses the aisle number', () => expect(formatAisle({ number: '14', description: 'AISLE 14' })).toBe('14'))
