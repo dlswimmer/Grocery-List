@@ -89,7 +89,7 @@ export async function lookupAisle(
   const res = await fetcher(url, { headers: { Accept: 'application/json', ...headers, Authorization: `Bearer ${auth}` } })
   if (!res.ok) throw await failure('Kroger product search failed', res)
   const body = (await res.json()) as { data?: RawProduct[] }
-  return pickAisle(body.data ?? [], category)
+  return pickAisle(body.data ?? [], category, term)
 }
 
 /**
@@ -107,7 +107,7 @@ export function krogerProductIds(code: string): string[] {
  * Most search results for a plain word ("milk") sit in the same aisle, so take
  * the aisle most of the top results share, and the first such product's price.
  */
-export function pickAisle(all: RawProduct[], category = ''): AisleResult | null {
+export function pickAisle(all: RawProduct[], category = '', term = ''): AisleResult | null {
   // Prefer products in the item's own category ("Sugar snap peas" in Produce,
   // not the frozen ones), when Kroger has any.
   const words = category.toLowerCase().split(/[^a-z]+/).filter((w) => w.length > 2)
@@ -126,10 +126,57 @@ export function pickAisle(all: RawProduct[], category = ''): AisleResult | null 
   let best: [string, { n: number; first: RawProduct }] | null = null
   for (const e of counts) if (!best || e[1].n > best[1].n) best = e
   if (!best) return null
-  const item = best[1].first.items?.[0]
+  const aisle = best[0]
+  // The product shown (and whose price is saved) is the closest to what was
+  // asked for in that aisle, not just the first: "Potatoes" shouldn't come
+  // back as "Sweet Potato".
+  const inAisle = products.filter((p) => formatAisle(p.aisleLocations?.[0]) === aisle)
+  const chosen = term ? closest(inAisle, term) : best[1].first
+  const item = chosen.items?.[0]
   const price = item?.price?.promo || item?.price?.regular || null
-  const found = appCategory(best[1].first.categories)
-  return { aisle: best[0], product: best[1].first.description ?? '', price: price || null, ...(found ? { category: found } : {}) }
+  const found = appCategory(chosen.categories)
+  return { aisle, product: chosen.description ?? '', price: price || null, ...(found ? { category: found } : {}) }
+}
+
+/** Words that make a product another kind of thing than the plain item. */
+const VARIETY = new Set(['sweet', 'frozen', 'canned', 'dried', 'instant', 'mashed', 'diet', 'sugar', 'powdered', 'flavored'])
+const words = (text: string) =>
+  text
+    .toLowerCase()
+    .replace(/[^a-z0-9\s-]/g, ' ')
+    .split(/[\s-]+/)
+    .filter(Boolean)
+const singular = (w: string) => w.replace(/(?:es|s)$/, '')
+
+/**
+ * The product whose name is the plain item: it has the item's main word, and
+ * the word before it isn't a variety the item didn't ask for, and it has the
+ * item's other words. Ties keep
+ * Kroger's own order.
+ */
+export function closest(products: RawProduct[], term: string): RawProduct {
+  const asked = words(term)
+  const head = singular(asked[asked.length - 1] ?? '')
+  const score = (p: RawProduct) => {
+    const ws = words(p.description ?? '')
+    const at = ws.findIndex((w) => singular(w) === head)
+    if (at === -1) return 0
+    const before = ws[at - 1]
+    const plain = before && VARIETY.has(before) && !asked.includes(before) ? 1 : 2
+    // "Sweet potatoes" asked: a product that also says "sweet" is closer.
+    const hasAll = asked.slice(0, -1).every((w) => ws.includes(w)) ? 1 : 0
+    return plain * 2 + hasAll
+  }
+  let pick = products[0]
+  let top = -1
+  for (const p of products) {
+    const sc = score(p)
+    if (sc > top) {
+      top = sc
+      pick = p
+    }
+  }
+  return pick
 }
 
 /**
