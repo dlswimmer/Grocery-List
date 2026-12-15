@@ -1,5 +1,5 @@
 import type { GroceryList, Item, LearnedItem, Recipe } from '../types'
-import type { ItemFacts, ReceiptSave } from '../lib/db'
+import type { ItemFacts, PantryNew, ReceiptSave } from '../lib/db'
 import { receiptId } from '../lib/receipt'
 import { itemKey, normalizeEmail, storeKey } from '../lib/text'
 import { newId, update } from './store'
@@ -293,5 +293,27 @@ export function recipeUsed(listId: string, id: string) {
 export function deleteRecipe(listId: string, id: string) {
   update((s) => {
     delete s.recipes?.[listId]?.[id]
+  })
+}
+
+export function addToPantry(listId: string, uid: string, rows: PantryNew[]): string[] {
+  const ids = rows.map(() => newId())
+  update((s) => {
+    const p = ((s.pantry ??= {})[listId] ??= {})
+    rows.forEach((r, i) => {
+      p[ids[i]] = { id: ids[i], name: r.name.trim(), category: r.category, quantity: r.quantity.trim(), expires: r.expires, addedBy: uid, addedAt: Date.now() }
+    })
+  })
+  return ids
+}
+export function updatePantryItem(listId: string, id: string, changes: Partial<PantryNew>) {
+  update((s) => {
+    const p = s.pantry?.[listId]?.[id]
+    if (p) Object.assign(p, changes)
+  })
+}
+export function removeFromPantry(listId: string, ids: string[]) {
+  update((s) => {
+    for (const id of ids) delete s.pantry?.[listId]?.[id]
   })
 }

@@ -8,9 +8,9 @@ import {
   type Query,
   type QuerySnapshot,
 } from 'firebase/firestore'
-import { catalogCol, itemsCol, listsCol, receiptsCol, recipesCol } from '../lib/db'
+import { catalogCol, itemsCol, listsCol, pantryCol, receiptsCol, recipesCol } from '../lib/db'
 import { normalizeEmail } from '../lib/text'
-import type { GroceryList, Item, LearnedItem, Receipt, Recipe } from '../types'
+import type { GroceryList, Item, LearnedItem, PantryItem, Receipt, Recipe } from '../types'
 
 export function useLists(email: string | null) {
   const [lists, setLists] = useState<GroceryList[] | null>(null)
@@ -141,4 +141,21 @@ export function useRecipes(listId: string | null) {
     )
   }, [listId])
   return recipes
+}
+
+/** What's at home (the pantry). */
+export function usePantry(listId: string | null) {
+  const [pantry, setPantry] = useState<PantryItem[]>([])
+  useEffect(() => {
+    setPantry([])
+    if (!listId) return
+    return listen(pantryCol(listId), (snap) =>
+      setPantry(
+        snap.docs.map(
+          (d) => ({ name: '', category: '', quantity: '', expires: '', addedBy: '', addedAt: 0, ...d.data(), id: d.id }) as PantryItem,
+        ),
+      ),
+    )
+  }, [listId])
+  return pantry
 }
