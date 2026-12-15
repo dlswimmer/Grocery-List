@@ -2,7 +2,7 @@
  * Demo backend: keeps everything in this browser (localStorage) so the UI can
  * be tried with no Firebase project. Used only by `npm run build:demo`.
  */
-import type { GroceryList, Item, LearnedItem, Receipt, Recipe } from '../types'
+import type { GroceryList, Item, LearnedItem, PantryItem, Receipt, Recipe } from '../types'
 import { itemKey } from '../lib/text'
 
 export const DEMO_UID = 'demo-you'
@@ -16,9 +16,10 @@ interface State {
   catalog: Record<string, Record<string, LearnedItem>>
   receipts?: Record<string, Record<string, Receipt>>
   recipes?: Record<string, Record<string, Recipe>>
+  pantry?: Record<string, Record<string, PantryItem>>
 }
 
-const KEY = 'grocery-demo-v6'
+const KEY = 'grocery-demo-v7'
 const id = () => Math.random().toString(36).slice(2, 10)
 
 const PRICES: Record<string, Record<string, number>> = {
@@ -101,6 +102,26 @@ function seed(): State {
           ingredients: ['1 lb chicken breasts', '8 small flour tortillas', '1 cup shredded cheddar cheese', '1 avocado', '1/2 cup salsa', '1 lime', 'Fresh cilantro'],
         },
       },
+    },
+    pantry: {
+      [listId]: Object.fromEntries(
+        (
+          [
+            ['Spinach', 'Produce', '', -1],
+            ['Greek yogurt', 'Dairy & Eggs', '2', 1],
+            ['Chicken thighs', 'Meat & Seafood', '2 lb', 2],
+            ['Cheddar cheese', 'Dairy & Eggs', '', 20],
+            ['Butter', 'Dairy & Eggs', '', 25],
+            ['Rice', 'Pasta, Rice & Grains', '', null],
+          ] as [string, string, string, number | null][]
+        ).map(([name, category, quantity, days], i) => {
+          const d = new Date()
+          d.setDate(d.getDate() + (days ?? 0))
+          const expires = days === null ? '' : `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+          const pid = `p${i}`
+          return [pid, { id: pid, name, category, quantity, expires, addedBy: PARTNER_UID, addedAt: daysAgo(3) }]
+        }),
+      ),
     },
   }
 }

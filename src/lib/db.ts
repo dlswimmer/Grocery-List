@@ -19,7 +19,7 @@ import {
   writeBatch,
 } from 'firebase/firestore'
 import { db } from '../firebase'
-import type { GroceryList, Item, LearnedItem, Recipe } from '../types'
+import type { GroceryList, Item, LearnedItem, PantryItem, Recipe } from '../types'
 import { receiptId } from './receipt'
 import { itemKey, normalizeEmail, storeKey } from './text'
 
@@ -28,6 +28,7 @@ export const itemsCol = (listId: string) => collection(db, 'lists', listId, 'ite
 export const catalogCol = (listId: string) => collection(db, 'lists', listId, 'catalog')
 export const receiptsCol = (listId: string) => collection(db, 'lists', listId, 'receipts')
 export const recipesCol = (listId: string) => collection(db, 'lists', listId, 'recipes')
+export const pantryCol = (listId: string) => collection(db, 'lists', listId, 'pantry')
 
 export async function createList(name: string, stores: string[], uid: string, email: string) {
   const ref = await addDoc(listsCol(), {
@@ -408,4 +409,37 @@ export function recipeUsed(listId: string, id: string) {
 
 export function deleteRecipe(listId: string, id: string) {
   return deleteDoc(doc(db, 'lists', listId, 'recipes', id))
+}
+
+export type PantryNew = Pick<PantryItem, 'name' | 'category' | 'quantity' | 'expires'>
+
+/** Put things away in the pantry. Returns the new ids (for Undo). */
+export function addToPantry(listId: string, uid: string, rows: PantryNew[]): string[] {
+  const batch = writeBatch(db)
+  const ids: string[] = []
+  for (const r of rows) {
+    const ref = doc(pantryCol(listId))
+    ids.push(ref.id)
+    batch.set(ref, {
+      name: r.name.trim().slice(0, 200),
+      category: r.category,
+      quantity: r.quantity.trim(),
+      expires: r.expires,
+      addedBy: uid,
+      addedAt: Date.now(),
+    })
+  }
+  void batch.commit().catch(() => undefined)
+  return ids
+}
+
+export function updatePantryItem(listId: string, id: string, changes: Partial<PantryNew>) {
+  void updateDoc(doc(pantryCol(listId), id), changes).catch(() => undefined)
+}
+
+/** Used up or tossed. */
+export function removeFromPantry(listId: string, ids: string[]) {
+  const batch = writeBatch(db)
+  for (const id of ids) batch.delete(doc(pantryCol(listId), id))
+  void batch.commit().catch(() => undefined)
 }

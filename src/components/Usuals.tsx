@@ -5,16 +5,25 @@ export function Usuals({
   items,
   onAdd,
   onRecipes,
+  onPantry,
+  soon = 0,
 }: {
   items: (LearnedItem & { due?: boolean })[]
   onAdd: (item: LearnedItem) => void
   /** Open saved recipes. */
   onRecipes: () => void
+  /** Open the pantry. */
+  onPantry: () => void
+  /** How many pantry things to use soon. */
+  soon?: number
 }) {
   return (
     <div className="usuals">
       <button className="chip add" onClick={onRecipes}>
         🍳 Recipes
+      </button>
+      <button className="chip add" onClick={onPantry} aria-label={soon ? `Pantry, ${soon} to use soon` : 'Pantry'}>
+        🏠 Pantry{soon > 0 && <span className="soon-count">{soon}</span>}
       </button>
       {items.length > 0 && <span className="usuals-label">Usuals</span>}
       <div className="usuals-row">

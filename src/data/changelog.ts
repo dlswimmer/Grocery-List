@@ -14,6 +14,16 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: '1.15',
+    date: '2026-12-15',
+    notes: [
+      'New 🏠 Pantry (next to Recipes): keep track of what\'s at home and when it goes bad. Use-by dates are filled in with a good guess (milk a week, chicken 2 days) and you can change them.',
+      'Things about to expire show up at the top of the list under "Use soon".',
+      'After you clear the cart, put what you bought away in one tap.',
+      'Suggestions skip things you already have at home, and adding something you have tells you so.',
+    ],
+  },
+  {
     version: '1.14',
     date: '2026-12-15',
     notes: [

@@ -114,3 +114,16 @@ export interface Recipe {
   /** Last time its ingredients went on the list (ms since epoch). */
   usedAt?: number
 }
+
+/** lists/{listId}/pantry/{id}: something at home, and when it goes bad. */
+export interface PantryItem {
+  id: string
+  name: string
+  category: string
+  quantity: string
+  /** Use-by date as YYYY-MM-DD in the household's own time ("" = doesn't go bad / not set). */
+  expires: string
+  addedBy: string
+  /** When it was put away (ms since epoch). */
+  addedAt: number
+}

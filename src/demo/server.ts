@@ -1,4 +1,4 @@
-import type { AdminStats, AisleResult, KrogerStore, ReceiptResult, RequestStatus, TagResult, TrackReport, RecipeResult } from '../lib/server'
+import type { AdminStats, AisleResult, KrogerStore, ReceiptResult, RequestStatus, TagResult, TrackReport, RecipeResult, ConsentInfo } from '../lib/server'
 
 // The demo has no server; King Soopers aisles in the demo are sample data.
 export const serverAvailable = false
@@ -77,4 +77,12 @@ export async function adminFeedbackDone(_id: string) {
 
 export async function readRecipe(_url: string): Promise<RecipeResult> {
   throw new Error("The demo can't open links. Paste the ingredients instead.")
+}
+
+/** Connecting Claude needs the real server. */
+export async function connectInfo(_r: string): Promise<ConsentInfo> {
+  throw new Error('Connecting Claude only works in the real app.')
+}
+export async function connectAnswer(_r: string, _allow: boolean): Promise<{ redirect: string }> {
+  throw new Error('Connecting Claude only works in the real app.')
 }

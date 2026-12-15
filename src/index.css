@@ -336,3 +336,19 @@ textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
 .recipe-pick { background: none; border: none; padding: 0; text-align: left; font: inherit; color: inherit; cursor: pointer; }
 .recipe-save { display: flex; flex-direction: column; gap: 6px; }
 .btn.wide { width: 100%; margin-bottom: 8px; }
+
+/* Pantry */
+.soon-count { display: inline-block; margin-left: 6px; min-width: 1.2rem; padding: 0 5px; border-radius: 999px; background: var(--danger); color: var(--surface); font-size: 0.72rem; font-weight: 600; line-height: 1.2rem; text-align: center; }
+.use-soon { display: block; width: 100%; text-align: left; margin: 4px 0 6px; padding: 8px 12px; border: none; border-radius: 12px; background: var(--accent-soft); color: var(--text); font: inherit; font-size: 0.9rem; cursor: pointer; }
+.use-soon-title { color: var(--muted); }
+.use-soon .gone, .expiry.gone { color: var(--danger); }
+.use-soon .soon, .expiry.soon { color: #c77700; }
+.pantry-add { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
+.pantry-date { display: flex; flex-direction: column; gap: 2px; }
+.pantry-add .row { align-items: flex-end; }
+.pantry-bought { margin: 0 0 12px; padding: 8px 12px; border-radius: 12px; background: var(--accent-soft); }
+.pantry-bought-head { display: flex; align-items: center; gap: 12px; }
+.pantry-bought-head strong { flex: 1; font-size: 0.9rem; }
+.pantry-row-date { width: auto; max-width: 9.5rem; min-height: 34px; padding: 0.2rem 0.4rem; font-size: 0.85rem; }
+.pantry-done { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; padding: 8px 12px; border-radius: 12px; background: var(--accent-soft); }
+.pantry-done > span:first-child { flex: 1; }

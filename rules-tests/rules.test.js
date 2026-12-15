@@ -160,6 +160,18 @@ describe('items and catalog', () => {
     await assertFails(setDoc(doc(as(STRANGER), 'lists/home/recipes/v'), r))
     await assertSucceeds(deleteDoc(doc(as(WIFE), 'lists/home/recipes/t')))
   })
+
+  it('members can keep a pantry with use-by dates; others cannot see it', async () => {
+    const p = { name: 'Milk', category: 'Dairy & Eggs', quantity: '', expires: '2026-12-20', addedBy: WIFE.uid, addedAt: 1 }
+    await assertSucceeds(setDoc(doc(as(WIFE), 'lists/home/pantry/m'), p))
+    await assertSucceeds(setDoc(doc(as(WIFE), 'lists/home/pantry/r'), { ...p, name: 'Rice', expires: '' }))
+    await assertSucceeds(updateDoc(doc(as(WIFE), 'lists/home/pantry/m'), { expires: '2026-12-22' }))
+    await assertFails(setDoc(doc(as(WIFE), 'lists/home/pantry/x'), { ...p, expires: 'soon' }))
+    await assertFails(setDoc(doc(as(WIFE), 'lists/home/pantry/y'), { ...p, extra: true }))
+    await assertFails(getDoc(doc(as(STRANGER), 'lists/home/pantry/m')))
+    await assertFails(setDoc(doc(as(STRANGER), 'lists/home/pantry/z'), p))
+    await assertSucceeds(deleteDoc(doc(as(WIFE), 'lists/home/pantry/m')))
+  })
 })
 
 describe('trip log', () => {

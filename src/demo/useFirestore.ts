@@ -1,5 +1,5 @@
-import { useSyncExternalStore } from 'react'
-import type { GroceryList, Item, LearnedItem, Receipt, Recipe } from '../types'
+import { useMemo, useSyncExternalStore } from 'react'
+import type { GroceryList, Item, LearnedItem, PantryItem, Receipt, Recipe } from '../types'
 import { getState, subscribe } from './store'
 
 const EMPTY: never[] = []
@@ -13,9 +13,10 @@ export function useItems(listId: string | null): Item[] {
   return useSyncExternalStore(subscribe, () => (listId && getState().items[listId]) || EMPTY)
 }
 
-export function useLearned(listId: string | null): LearnedItem[] {
+export function useLearned(listId: string | null): { learned: LearnedItem[]; loaded: boolean } {
   const catalog = useSyncExternalStore(subscribe, () => (listId && getState().catalog[listId]) || null)
-  return catalog ? Object.values(catalog) : EMPTY
+  // Memoized on the catalog object so the list doesn't rebuild every render.
+  return useMemo(() => ({ learned: catalog ? Object.values(catalog) : EMPTY, loaded: listId != null }), [catalog, listId])
 }
 
 export function useReceipts(listId: string | null): Receipt[] {
@@ -31,4 +32,9 @@ export function usePendingWrites(_listId: string | null): boolean {
 export function useRecipes(listId: string | null): Recipe[] {
   const all = useSyncExternalStore(subscribe, () => (listId && getState().recipes?.[listId]) || null)
   return all ? Object.values(all).sort((a, b) => (b.usedAt ?? 0) - (a.usedAt ?? 0)) : EMPTY
+}
+
+export function usePantry(listId: string | null): PantryItem[] {
+  const all = useSyncExternalStore(subscribe, () => (listId && getState().pantry?.[listId]) || null)
+  return all ? Object.values(all) : EMPTY
 }

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useItems, useLearned, usePendingWrites, useRecipes } from '../hooks/useFirestore'
+import { useItems, useLearned, usePantry, usePendingWrites, useRecipes } from '../hooks/useFirestore'
 import { useWakeLock } from '../hooks/useWakeLock'
 import {
   addItem,
@@ -20,6 +20,9 @@ import {
   clearItemPlaces,
   setShopping,
   updateItem,
+  addToPantry,
+  updatePantryItem,
+  removeFromPantry,
 } from '../lib/db'
 import { krogerAisle, photoAvailable, readReceipt, readRecipe, readTag, serverAvailable, type ReceiptResult } from '../lib/server'
 import { shrinkPhoto } from '../lib/photo'
@@ -54,6 +57,9 @@ import { EditItemSheet } from './EditItemSheet'
 import { ItemRow } from './ItemRow'
 import { StorePicker } from './StorePicker'
 import { Usuals } from './Usuals'
+import { PantrySheet } from './PantrySheet'
+import { UseSoon } from './UseSoon'
+import { daysLeft, expiryText, stockedKeys, toUseSoon } from '../lib/pantry'
 
 function read(key: string): string | null {
   try {
@@ -108,6 +114,16 @@ export function ListView({
   const [bulkRecipe, setBulkRecipe] = useState<{ id?: string; name: string; url?: string } | undefined>()
   const [showRecipes, setShowRecipes] = useState(false)
   const recipes = useRecipes(list.id)
+  const pantry = usePantry(list.id)
+  const [showPantry, setShowPantry] = useState(false)
+  // Just-bought things you chose not to put away, per phone: item key → when.
+  const [pantrySkipped, setPantrySkipped] = useState<Record<string, number>>(() => {
+    try {
+      return JSON.parse(read(`pantrySkip:${list.id}`) ?? '{}') as Record<string, number>
+    } catch {
+      return {}
+    }
+  })
   // "Not now" on a due suggestion, per phone: item key → when.
   const [dismissedDue, setDismissedDue] = useState<Record<string, number>>(() => {
     try {
@@ -331,22 +347,26 @@ export function ListView({
   }
 
   const onListKeys = useMemo(() => new Set(open.map((i) => itemKey(i.name))), [open])
+  // Things at home and still good: suggestions leave these out.
+  const stocked = useMemo(() => stockedKeys(pantry), [pantry])
+  const soon = useMemo(() => toUseSoon(pantry), [pantry])
+  const skipKeys = useMemo(() => new Set([...onListKeys, ...stocked]), [onListKeys, stocked])
   // Due again by purchase history, at the store being shopped (suggested, never added on its own).
   const due = useMemo(() => {
     const atThisStore = learned.filter((l) => !current || !l.store || storeKey(l.store) === storeKey(current))
-    return dueSuggestions(atThisStore.map((l) => ({ ...l, key: itemKey(l.name) })), onListKeys, dismissedDue)
-  }, [learned, onListKeys, dismissedDue, current])
+    return dueSuggestions(atThisStore.map((l) => ({ ...l, key: itemKey(l.name) })), skipKeys, dismissedDue)
+  }, [learned, skipKeys, dismissedDue, current])
   const usuals = useMemo(() => {
     const now = Date.now()
     const inCard = new Set(due.map((d) => d.key))
     return learned
       .map((l) => ({ ...l, due: rhythm(l.boughtAt, now)?.due ?? false }))
-      .filter((l) => (l.due || (l.useCount ?? 0) >= 2) && !onListKeys.has(itemKey(l.name)) && !inCard.has(itemKey(l.name)))
+      .filter((l) => (l.due || (l.useCount ?? 0) >= 2) && !skipKeys.has(itemKey(l.name)) && !inCard.has(itemKey(l.name)))
       .filter((l) => !current || !l.store || storeKey(l.store) === storeKey(current))
       // Things you're about due to buy again come first.
       .sort((a, b) => Number(b.due) - Number(a.due) || (b.useCount ?? 0) - (a.useCount ?? 0))
       .slice(0, 12)
-  }, [learned, onListKeys, current, due])
+  }, [learned, skipKeys, current, due])
 
   const addLearned = (u: (typeof learned)[number], how: 'usual' | 'due' = 'usual') =>
     onAdd({
@@ -447,7 +467,7 @@ export function ListView({
     )
   }
 
-  const onAdd = (n: NewItem, how: 'suggested' | 'typed' | 'photo' | 'usual' | 'due' = 'typed') => {
+  const onAdd = (n: NewItem, how: 'suggested' | 'typed' | 'photo' | 'usual' | 'due' | 'pantry' = 'typed') => {
     log('add', { how, name: n.name, category: n.category, aisle: n.aisle, onlyAt: n.store || undefined })
     const existing = items.find((i) => itemKey(i.name) === itemKey(n.name))
     if (existing && !existing.checked) {
@@ -465,7 +485,9 @@ export function ListView({
     const where = [n.aisle ? `aisle ${n.aisle}` : n.category, n.store && `${n.store} only`].filter(Boolean).join(', ')
     // Someone's in the store now: let them know it'll show up for them.
     const shopper = shoppers.find((s) => !n.store || storeKey(s.store) === storeKey(n.store))
-    flash(`Added ${n.name} to ${where}${shopper ? ` · ${shopper.name} will see it at ${shopper.store}` : ''}`, {
+    const home = pantry.find((p) => itemKey(p.name) === itemKey(n.name) && (daysLeft(p.expires) ?? 0) >= 0)
+    const atHome = home ? ` · You have some at home${home.expires ? ` (${expiryText(home.expires).toLowerCase()})` : ''}` : ''
+    flash(`Added ${n.name} to ${where}${shopper ? ` · ${shopper.name} will see it at ${shopper.store}` : ''}${atHome}`, {
       label: 'Change',
       run: () => editByName(n.name),
     })
@@ -625,7 +647,14 @@ export function ListView({
       )}
       <ShoppingNow shoppers={shoppers} now={now} />
       <StorePicker stores={list.stores} current={current} onPick={setStore} onAdd={onManageStores} />
-      <Usuals items={usuals} onAdd={addLearned} onRecipes={() => setShowRecipes(true)} />
+      <Usuals
+        items={usuals}
+        onAdd={addLearned}
+        onRecipes={() => setShowRecipes(true)}
+        onPantry={() => setShowPantry(true)}
+        soon={soon.length}
+      />
+      <UseSoon items={soon} onOpen={() => setShowPantry(true)} />
       <DueCard
         items={due}
         onAdd={(d) => {
@@ -735,6 +764,13 @@ export function ListView({
                 count('cleared')
                 log('clear', { items: done.length })
                 void clearChecked(list.id, items)
+                flash('Cart cleared. Put things away to track when they go bad?', {
+                  label: 'Pantry',
+                  run: () => {
+                    setToast(null)
+                    setShowPantry(true)
+                  },
+                }, 7000)
               }}
             >
               Clear cart
@@ -836,6 +872,43 @@ export function ListView({
           }}
           onResetItems={(names) => void clearItemPlaces(list.id, current, names).catch(() => undefined)}
           onClose={() => setArranging(false)}
+        />
+      )}
+
+      {showPantry && (
+        <PantrySheet
+          pantry={pantry}
+          learned={learned}
+          index={index}
+          onList={onListKeys}
+          skipped={pantrySkipped}
+          onPutAway={(rows) => {
+            log('pantry', { put: rows.map((r) => r.name) })
+            addToPantry(list.id, uid, rows)
+          }}
+          onSkip={(names) => {
+            const next = { ...pantrySkipped }
+            for (const n of names) next[itemKey(n)] = Date.now()
+            setPantrySkipped(next)
+            write(`pantrySkip:${list.id}`, JSON.stringify(next))
+          }}
+          onChange={(p, changes) => updatePantryItem(list.id, p.id, changes)}
+          onUsedUp={(p) => {
+            log('pantry', { usedUp: p.name, expires: p.expires || undefined })
+            removeFromPantry(list.id, [p.id])
+          }}
+          onAddToList={(name, category) => {
+            const known = index.find((s) => itemKey(s.name) === itemKey(name))
+            onAdd({
+              name,
+              category: known?.category ?? category,
+              aisle: known?.aisle ?? '',
+              store: known?.store ?? '',
+              price: known?.price ?? null,
+              quantity: '',
+            }, 'pantry')
+          }}
+          onClose={() => setShowPantry(false)}
         />
       )}
 
