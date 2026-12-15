@@ -202,8 +202,25 @@ input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: -1
 .chip.on { background: var(--accent); color: var(--accent-text); border-color: transparent; font-weight: 600; }
 .chip.add { color: var(--accent); border-style: dashed; }
 
-.usuals { display: flex; align-items: center; gap: 8px; margin: 0 0 4px; }
-.usuals-label { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); flex-shrink: 0; }
+.usuals { display: flex; flex-direction: column; gap: 4px; margin: 0 0 4px; }
+.usuals-buttons { display: flex; gap: 6px; overflow-x: auto; padding: 2px 0; scrollbar-width: none; }
+.usuals-buttons::-webkit-scrollbar { display: none; }
+.chip.usual.more { background: transparent; border: 1px dashed var(--accent); }
+.usual-search { width: 100%; min-height: 44px; margin-bottom: 6px; }
+.usual-head { color: var(--muted); font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.05em; margin: 12px 0 2px; }
+.usual-row { padding: 0 !important; }
+.usual-pick {
+  flex: 1; display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 2px;
+  background: none; border: none; color: inherit; text-align: left; cursor: pointer; font: inherit;
+}
+.usual-pick:hover:not(:disabled), .usual-pick:focus-visible { background: var(--accent-soft); border-radius: 8px; }
+.usual-check {
+  width: 32px; height: 32px; flex-shrink: 0; border-radius: 50%; display: grid; place-items: center;
+  background: var(--accent-soft); color: var(--accent); font-weight: 700; font-size: 1.1rem;
+}
+.usual-row.on-list .usual-check { background: var(--accent); color: var(--accent-text); }
+.usual-row.on-list .usual-pick { cursor: default; opacity: 0.6; }
+.usual-name { font-size: 1rem; }
 .usuals-row { display: flex; gap: 6px; overflow-x: auto; padding: 2px 0 4px; scrollbar-width: none; min-width: 0; }
 .usuals-row::-webkit-scrollbar { display: none; }
 .chip.usual { background: var(--accent-soft); color: var(--accent); border-color: transparent; font-size: 0.85rem; min-height: 34px; }
