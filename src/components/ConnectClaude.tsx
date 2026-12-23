@@ -5,7 +5,7 @@ import { signOutUser } from '../lib/session'
 import { forgetConnect } from '../lib/connect'
 
 /** "Allow Claude to use your grocery lists?" after Claude's connector sends someone here. */
-export function ConnectClaude({ user, r, onDone }: { user: User; r: string; onDone: () => void }) {
+export function ConnectClaude({ user, r, onDone }: { user: Pick<User, 'email'>; r: string; onDone: () => void }) {
   const [info, setInfo] = useState<ConsentInfo | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)

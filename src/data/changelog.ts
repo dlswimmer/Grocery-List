@@ -14,6 +14,13 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: '1.18',
+    date: '2026-12-22',
+    notes: [
+      "With weak signal in a store, the app opens to your list in a few seconds instead of sitting on a blank screen. Anything you add or check off syncs once the signal comes back.",
+    ],
+  },
+  {
     version: '1.17',
     date: '2026-12-15',
     notes: [

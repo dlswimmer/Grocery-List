@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
-import type { User } from 'firebase/auth'
 import { firebaseConfigured, isDemo, signOutUser } from './lib/session'
-import { useAuth } from './hooks/useAuth'
+import { useAuth, type Me } from './hooks/useAuth'
 import { useLists } from './hooks/useFirestore'
 import { createList, isInvited } from './lib/db'
 import { ListMenu } from './components/ListMenu'
@@ -36,7 +35,7 @@ export default function App() {
   return <Lists user={user} />
 }
 
-function Lists({ user }: { user: User }) {
+function Lists({ user }: { user: Me }) {
   const { lists, error } = useLists(user.email)
   const [currentId, setCurrentId] = useState<string | null>(readLast)
   const [menuOpen, setMenuOpen] = useState(false)
